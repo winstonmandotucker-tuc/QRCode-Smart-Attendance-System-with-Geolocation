@@ -66,3 +66,12 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 - RED: the focused access suite passed 6/7 and the new missing/unknown-role precedence test failed because it received `/account/pending` rather than `/account/denied`.
 - Fix: known-role validation now occurs immediately after the explicit anonymous case and before pending, rejected, suspended, unknown, or active status routing. Valid active role homes and valid pending lecturer routing are unchanged.
 - GREEN: the focused access suite passed 7/7. Final follow-up verification passed 26/26 Node tests and 16/16 Vitest tests; the provider-focused suite passed 9/9; ESLint, Vite build, and diff checks exited 0. The existing Vite chunk-size warning remains.
+
+### Quality-review RPC contract follow-up
+
+- Root cause: the provider selected the first RPC array element and treated every truthy value as authoritative access. It did not enforce one-row cardinality, caller ownership, a plain object, required fields, or known role/status values; a cross-user active-admin row or the first of multiple rows could therefore publish `ready` access and satisfy `canAccess`.
+- RED: the expanded provider suite passed 12/19 and failed all seven invalid-contract cases. Multiple rows and a forged cross-user administrator row both published `ready` with administrator access allowed; malformed and unknown-vocabulary rows also published `ready`.
+- Fix: RPC data is accepted only when it is an array containing exactly one ordinary object whose `user_id` matches the freshly verified Auth user, whose bounded `display_name` satisfies the database contract, and whose role/status are in the shared frozen vocabulary. Empty, multiple, cross-user, non-plain, malformed, and unknown rows publish `access: null` with `state: denied`.
+- Boundary mutation RED/GREEN: with the two display-name bounds temporarily removed, the expanded suite passed 20/22 and failed only the one-character and 121-character rows; restoring the database-aligned bounds made it pass 22/22. The added non-array response case also remains denied.
+- GREEN: the focused provider suite passed 22/22, including valid pending, suspended, and rejected rows plus auth-change stale-request protection.
+- Final verification: focused access decisions 7/7, focused provider behavior 22/22, full Node tests 26/26, and full Vitest tests 29/29 passed. ESLint, Vite build, and diff checks exited 0; the pre-existing Vite chunk-size warning remains.

@@ -6,6 +6,7 @@ vi.mock("../src/utils/supabaseClient", () => ({
 }));
 
 import AccessProvider from "../src/auth/AccessProvider";
+import { canAccess } from "../src/auth/access";
 import { useAccess } from "../src/auth/useAccess";
 
 const user = {
@@ -61,12 +62,16 @@ function createClient({
 function AccessProbe() {
   const { user: currentUser, access, state, error, refresh, signOut } =
     useAccess();
+  const hasAdminAccess = canAccess({ access, roles: ["admin"] });
 
   return (
     <div>
       <p data-testid="state">{state}</p>
       <p data-testid="user">{currentUser?.id ?? "none"}</p>
       <p data-testid="access">{access?.role ?? "none"}</p>
+      <p data-testid="admin-access">
+        {hasAdminAccess ? "allowed" : "blocked"}
+      </p>
       <p data-testid="error">{error?.message ?? "none"}</p>
       <button type="button" onClick={refresh}>
         Refresh
@@ -98,6 +103,7 @@ describe("AccessProvider", () => {
     );
     expect(screen.getByTestId("user").textContent).toBe(user.id);
     expect(screen.getByTestId("access").textContent).toBe("admin");
+    expect(screen.getByTestId("admin-access").textContent).toBe("allowed");
     expect(fake.getUser).toHaveBeenCalledTimes(1);
     expect(fake.getSession).not.toHaveBeenCalled();
     expect(fake.rpc).toHaveBeenCalledWith("get_my_access");
@@ -133,6 +139,82 @@ describe("AccessProvider", () => {
     expect(screen.getByTestId("user").textContent).toBe(user.id);
     expect(screen.getByTestId("access").textContent).toBe("none");
     expect(screen.getByTestId("error").textContent).toBe("none");
+  });
+
+  it.each([
+    [
+      "multiple access rows",
+      [
+        activeAccess,
+        { ...activeAccess, role: "lecturer", display_name: "Ibrahim Sesay" },
+      ],
+    ],
+    [
+      "a cross-user forged administrator row",
+      [
+        {
+          ...activeAccess,
+          user_id: "f5142f49-01fc-4a0e-b180-255b50b11f2e",
+        },
+      ],
+    ],
+    ["an unknown role", [{ ...activeAccess, role: "owner" }]],
+    ["an unknown status", [{ ...activeAccess, status: "approved" }]],
+    ["a non-array response", activeAccess],
+    [
+      "a missing display name",
+      [
+        {
+          user_id: activeAccess.user_id,
+          role: activeAccess.role,
+          status: activeAccess.status,
+        },
+      ],
+    ],
+    ["a one-character display name", [{ ...activeAccess, display_name: "A" }]],
+    [
+      "an oversized display name",
+      [{ ...activeAccess, display_name: "A".repeat(121) }],
+    ],
+    ["a non-object row", ["admin"]],
+    [
+      "a non-plain object row",
+      [Object.assign(new (class AccessRow {})(), activeAccess)],
+    ],
+  ])("denies %s", async (_label, rows) => {
+    const fake = createClient({
+      rpc: vi.fn().mockResolvedValue({ data: rows, error: null }),
+    });
+
+    renderProvider(fake.client);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("state").textContent).toBe("denied"),
+    );
+    expect(screen.getByTestId("user").textContent).toBe(user.id);
+    expect(screen.getByTestId("access").textContent).toBe("none");
+    expect(screen.getByTestId("admin-access").textContent).toBe("blocked");
+    expect(screen.getByTestId("error").textContent).toBe("none");
+  });
+
+  it.each([
+    ["pending", "lecturer"],
+    ["suspended", "student"],
+    ["rejected", "admin"],
+  ])("publishes a valid %s %s row", async (status, role) => {
+    const fake = createClient({
+      rpc: vi.fn().mockResolvedValue({
+        data: [{ ...activeAccess, role, status }],
+        error: null,
+      }),
+    });
+
+    renderProvider(fake.client);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("state").textContent).toBe("ready"),
+    );
+    expect(screen.getByTestId("access").textContent).toBe(role);
   });
 
   it("exposes an RPC failure without discarding the authenticated user", async () => {

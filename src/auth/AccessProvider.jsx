@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../utils/supabaseClient";
+import { ACCESS_ROLES, ACCESS_STATUSES } from "./access";
 import { AccessContext } from "./useAccess";
 
 /* eslint-disable react/prop-types */
@@ -11,8 +12,27 @@ const INITIAL_ACCESS = {
   error: null,
 };
 
-function firstAccessRow(data) {
-  return Array.isArray(data) ? (data[0] ?? null) : null;
+function validAccessRow(data, userId) {
+  if (!Array.isArray(data) || data.length !== 1) {
+    return null;
+  }
+
+  const access = data[0];
+  if (
+    access === null ||
+    typeof access !== "object" ||
+    Object.getPrototypeOf(access) !== Object.prototype ||
+    access.user_id !== userId ||
+    typeof access.display_name !== "string" ||
+    access.display_name.length < 2 ||
+    access.display_name.length > 120 ||
+    !ACCESS_ROLES.includes(access.role) ||
+    !ACCESS_STATUSES.includes(access.status)
+  ) {
+    return null;
+  }
+
+  return access;
 }
 
 export default function AccessProvider({ children, client = supabase }) {
@@ -87,7 +107,7 @@ export default function AccessProvider({ children, client = supabase }) {
         return;
       }
 
-      const access = firstAccessRow(accessResult.data);
+      const access = validAccessRow(accessResult.data, user.id);
       setSnapshot({
         user,
         access,
