@@ -9,6 +9,8 @@ const Input = ({
   name,
   defaultValue,
   required,
+  autoComplete,
+  maxLength,
 }) => {
   return (
     <div className="form-control">
@@ -26,6 +28,8 @@ const Input = ({
         value={value}
         defaultValue={defaultValue}
         required={required}
+        autoComplete={autoComplete}
+        maxLength={maxLength}
         placeholder={placeholder}
         className="input bg-white w-[100%] text-black border-black border-[1px] focus:border-black rounded-[0.375rem] pr-12"
       />

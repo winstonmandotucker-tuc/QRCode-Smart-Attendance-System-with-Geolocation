@@ -6,6 +6,7 @@ import registerImg from "/registerImg.jpg";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import Footer from "../component/Footer";
+import { friendlyError, normalizeText } from "../utils/validation";
 
 const RegisterLecturer = () => {
   const [fullName, setFullName] = useState("");
@@ -22,13 +23,19 @@ const RegisterLecturer = () => {
     setIsLoading(true);
 
     if (password !== confirmPassword) {
-      alert("Passwords do not match");
+      toast.error("Passwords do not match.");
       setIsLoading(false);
       return;
     }
 
     if (!fullName || !email || !phoneNumber) {
-      alert("Please fill in all fields");
+      toast.error("Please fill in all fields.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (password.length < 12) {
+      toast.error("Use a password with at least 12 characters.");
       setIsLoading(false);
       return;
     }
@@ -36,28 +43,23 @@ const RegisterLecturer = () => {
     try {
       // Sign up lecturer without email verification
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
+        email: email.trim().toLowerCase(),
         password,
+        options: {
+          data: {
+            full_name: normalizeText(fullName),
+            phone_number: phoneNumber.trim(),
+          },
+        },
       });
 
       if (authError) throw authError;
 
-      // After successful signup, insert lecturer details into the 'lecturers' table
-      const { data: insertData, error: insertError } = await supabase
-        .from("lecturers")
-        .insert({
-          fullName,
-          email,
-          phone_number: phoneNumber,
-        });
-
-      if (insertError) throw insertError;
-
-      toast.success("Registration successful!");
+      if (!authData.user) throw new Error("Registration did not complete.");
+      toast.success("Registration successful. Check your email to confirm your account.");
       navigate("/loginLecturer");
     } catch (error) {
-      console.error("Registration error:", error);
-      alert(error.message);
+      toast.error(friendlyError(error, "Unable to create the account. Check the details and try again."));
     } finally {
       setIsLoading(false);
     }

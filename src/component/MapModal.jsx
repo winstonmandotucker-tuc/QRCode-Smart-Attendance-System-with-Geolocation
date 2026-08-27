@@ -2,7 +2,6 @@
 import { useState, useEffect, useRef } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import axios from "axios";
 import L from "leaflet";
 
 // Fix for default marker icon
@@ -25,17 +24,12 @@ const MapModal = ({ onClose, onSelectLocation }) => {
   const reverseGeocode = async (lat, lng) => {
     setLoading(true);
     try {
-      const response = await axios.get(
-        `https://nominatim.openstreetmap.org/reverse`,
-        {
-          params: {
-            format: "json",
-            lat: lat,
-            lon: lng,
-          },
-        }
-      );
-      return response.data.display_name;
+      const url = new URL("https://nominatim.openstreetmap.org/reverse");
+      url.search = new URLSearchParams({ format: "json", lat: String(lat), lon: String(lng) });
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Geocoding request failed");
+      const data = await response.json();
+      return data.display_name || "Selected location";
     } catch (error) {
       console.error("Reverse geocoding failed:", error);
       return "Unknown location";
@@ -64,12 +58,8 @@ const MapModal = ({ onClose, onSelectLocation }) => {
 
         // Create a new marker with a permanent popup
         const marker = L.marker([lat, lng]).addTo(map);
-        const popupContent = `
-          <div>
-            <p>${name}</p>
-            
-          </div>
-        `;
+        const popupContent = document.createElement("p");
+        popupContent.textContent = name;
         marker
           .bindPopup(popupContent, { autoClose: false, closeOnClick: false })
           .openPopup();

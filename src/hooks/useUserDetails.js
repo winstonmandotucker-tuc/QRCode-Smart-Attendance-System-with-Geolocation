@@ -19,12 +19,10 @@ const useUserDetails = () => {
         }
 
         if (session && session.user) {
-          const userEmail = session.user.email;
-
           const { data: userData, error: userError } = await supabase
             .from("lecturers")
-            .select("*")
-            .eq("email", userEmail)
+            .select("lecturer_id, full_name, phone_number")
+            .eq("lecturer_id", session.user.id)
             .single();
 
           if (userError) {
@@ -40,20 +38,11 @@ const useUserDetails = () => {
           setError("User is not logged in.");
         }
       } catch (error) {
-        toast.error(
-          `${`${
-            error.message === "TypeError: Failed to fetch"
-              ? "Please, check your Internet connection"
-              : error.message
-          }`}`
-        );
-        setError(
-          `${
-            error.message === "TypeError: Failed to fetch"
-              ? "Please, check your Internet connection"
-              : error.message
-          }`
-        );
+        const message = error.message?.includes("Failed to fetch")
+          ? "Please check your internet connection."
+          : "Unable to load your profile.";
+        toast.error(message);
+        setError(message);
       }
     };
 

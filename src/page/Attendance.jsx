@@ -1,214 +1,131 @@
-import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { calculateDistance } from "../utils/distanceCalculation";
-import Input from "../component/Input";
-import { supabase } from "../utils/supabaseClient";
-import toast from "react-hot-toast";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import AttendanceForm from "../component/AttendanceForm";
+import AttendanceReceipt from "../component/AttendanceReceipt";
+import AttendanceSessionCard from "../component/AttendanceSessionCard";
+import LocationVerification from "../component/LocationVerification";
 import Spinner from "../component/Spinner";
-import dayjs from "dayjs";
-import logo from "../../public/trackAS.png";
+import { getFreshPosition, mapAttendanceError, validateAttendanceIdentity } from "../utils/attendance";
+import { supabase } from "../utils/supabaseClient";
+import logo from "/trackAS.png";
 
-const StudentLogin = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const queryParams = new URLSearchParams(location.search);
-
-  const [isLoading, setIsLoading] = useState(false);
-
-  const [userDistance, setUserDistance] = useState(null);
-  const [isWithinRange, setIsWithinRange] = useState(false);
-  const [classDetails, setClassDetails] = useState(null);
-  const [matricNumber, setMatricNumber] = useState("");
-  const [name, setName] = useState("");
-
-  const courseId = queryParams.get("courseId");
-  const courseCode = queryParams.get("courseCode");
-  const lat = parseFloat(queryParams.get("lat"));
-  const lng = parseFloat(queryParams.get("lng"));
+const Attendance = () => {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const sessionId = params.get("session");
+  const token = params.get("token");
+  const [status, setStatus] = useState("loading");
+  const [session, setSession] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [values, setValues] = useState({ name: "", matricNumber: "" });
+  const [errors, setErrors] = useState({});
+  const [errorMessage, setErrorMessage] = useState("");
+  const successHeadingRef = useRef(null);
 
   useEffect(() => {
-    const fetchClassDetails = async () => {
-      const { data, error } = await supabase
-        .from("classes")
-        .select("*")
-        .eq("course_id", courseId)
-        .single();
-
-      if (error) {
-        console.error("Error fetching class details:", error);
+    let active = true;
+    const loadSession = async () => {
+      if (!sessionId || !token) {
+        setErrorMessage("This QR code is incomplete. Ask the lecturer for a new code.");
+        setStatus("invalid");
+        return;
+      }
+      const { data, error } = await supabase.rpc("get_attendance_session", {
+        p_course_id: sessionId,
+        p_token: token,
+      });
+      if (!active) return;
+      if (error || !data?.[0]) {
+        setErrorMessage("This attendance session is invalid, closed, or expired.");
+        setStatus("invalid");
       } else {
-        setClassDetails(data);
+        setSession(data[0]);
+        setStatus("ready");
       }
     };
-
-    fetchClassDetails();
-  }, [courseId]);
+    loadSession();
+    return () => { active = false; };
+  }, [sessionId, token]);
 
   useEffect(() => {
-    const getUserLocation = () => {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            const userLat = position.coords.latitude;
-            const userLng = position.coords.longitude;
+    if (status === "success") successHeadingRef.current?.focus();
+  }, [status]);
 
-            const distance = calculateDistance(userLat, userLng, lat, lng);
-            setUserDistance(distance);
+  const handleChange = ({ target }) => {
+    setValues((current) => ({ ...current, [target.name]: target.value }));
+    setErrors((current) => ({ ...current, [target.name]: undefined }));
+    setErrorMessage("");
+  };
 
-            // Check if the distance is within 20 meters
-            setIsWithinRange(distance <= 20);
-          },
-          (error) => {
-            toast.error(`Error getting user location., ${error.message}`);
-          }
-        );
-      } else {
-        toast.error("Geolocation is not supported by this browser.");
-      }
-    };
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (status === "verifying") return;
+    const validated = validateAttendanceIdentity(values);
+    setValues(validated.values);
+    setErrors(validated.errors);
+    if (!validated.isValid) return;
 
-    getUserLocation();
-  }, [lat, lng]);
-
-  const handleRegister = async (e) => {
-    e.preventDefault();
-
-    if (!matricNumber) {
-      toast.error("Matriculation number is required.");
-      return;
-    }
-
-    setIsLoading(true);
-
-    const { data, error } = await supabase
-      .from("classes")
-      .select("attendees")
-      .eq("course_id", courseId)
-      .single();
-
-    if (error) {
-      toast.error(`Error fetching class data: ${error.message}`);
-      setIsLoading(false);
-      return;
-    }
-
-    const { attendees = [] } = data;
-
-    // Check if the matriculation number already exists
-    const matricNumberExists = attendees.some(
-      (attendee) => attendee.matric_no === matricNumber.trim().toUpperCase()
-    );
-
-    if (matricNumberExists) {
-      toast.error("This matriculation number has already been registered.");
-      setIsLoading(false);
-      return;
-    }
-
-    const newAttendee = {
-      matric_no: matricNumber.trim().toUpperCase(),
-      name: name.toUpperCase(),
-      timestamp: new Date().toISOString(),
-    };
-
-    const updatedAttendees = [...attendees, newAttendee];
-
-    const { error: updateError } = await supabase
-      .from("classes")
-      .update({ attendees: updatedAttendees })
-      .eq("course_id", courseId);
-
-    if (updateError) {
-      toast.error(`Error marking attendance: ${updateError.message}`);
-    } else {
-      toast.success("Attendance marked successfully.");
-
-      // Clear input fields
-      setMatricNumber("");
-      setName("");
-      setIsLoading(false);
-
-      // Redirect to success page
-      navigate("/success", { replace: true });
+    setErrorMessage("");
+    setStatus("verifying");
+    try {
+      const position = await getFreshPosition(
+        navigator.geolocation,
+        window.isSecureContext,
+        window.location.hostname
+      );
+      const { data, error } = await supabase.rpc("mark_attendance", {
+        p_course_id: sessionId,
+        p_token: token,
+        p_matric_no: validated.values.matricNumber,
+        p_student_name: validated.values.name,
+        p_latitude: position.latitude,
+        p_longitude: position.longitude,
+        p_accuracy_m: position.accuracy,
+      });
+      if (error || !data?.[0]) throw error || new Error("Missing receipt");
+      setReceipt(data[0]);
+      setStatus("success");
+    } catch (error) {
+      setErrorMessage(mapAttendanceError(error).message);
+      setStatus("ready");
     }
   };
 
   return (
-    <section className="studentLogin h-screen grid place-items-center ">
-      <div className="bg-white px-6 py-4 md:px-16 max-w-3xl  rounded-xl">
-        <div className="items-center flex self-center justify-center">
-          <img src={logo} alt="logo" />
-        </div>
-        <h2 className="text-[2.5rem] text-[#000D46] text-center font-bold mb-2">
-          TrackAS
-        </h2>
-        {classDetails && (
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-[#000D46] font-bold">
-                Title {classDetails.course_title}
-              </p>
-
-              <p className="text-[#000D46]  font-bold">Code: {courseCode}</p>
-
-              <p>
-                <p className="text-[#000D46]  font-bold">
-                  Venue: {classDetails.location_name}
-                </p>
-                <p className="text-[#000D46]  font-bold">
-                  Date: {dayjs(classDetails.date).format("DD MMMM, YYYY")}
-                </p>
-                <p className="text-[#000D46]  font-bold">
-                  Time:{" "}
-                  {new Date(classDetails.time).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hour12: true,
-                  })}
-                </p>
-                <p className="text-[#000D46] mb-2 text-lg font-bold">
-                  Note: {classDetails.note}
-                </p>
-                Distance to Lecture Venue:{" "}
-                {userDistance
-                  ? `${userDistance.toFixed(2)} meters`
-                  : "Calculating..."}
-              </p>
-            </div>
-          </div>
-        )}
-        <form onSubmit={handleRegister}>
-          <Input
-            type="text"
-            name="name"
-            label="Name"
-            placeholder={"Enter your name"}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-
-          <Input
-            type="text"
-            name="matricNumber"
-            label="Matriculation Number"
-            placeholder={"Your matriculation number"}
-            value={matricNumber}
-            onChange={(e) => setMatricNumber(e.target.value)}
-          />
-
-          {isWithinRange ? (
-            <button className="btn my-5 btn-block text-lg" type="submit">
-              {isLoading ? <Spinner /> : "Mark Attendance"}
-            </button>
-          ) : (
-            <p className="text-xs text-red-500 pt-2">
-              You must be within 20 meters of the lecture venue to register.
-            </p>
+    <main className="attendance-page">
+      <section className="attendance-shell" aria-labelledby="attendance-title">
+        <header className="attendance-brand">
+          <img src={logo} alt="" />
+          <span>TrackAS</span>
+          <small>Secure session</small>
+        </header>
+        <div className="attendance-content">
+          <p className="attendance-eyebrow">Student check-in</p>
+          <h1 id="attendance-title">Mark attendance</h1>
+          {status === "loading" && <div className="attendance-loading" role="status"><Spinner /><span>Validating QR code…</span></div>}
+          {status === "invalid" && <div className="attendance-alert" role="alert">{errorMessage}</div>}
+          {(status === "ready" || status === "verifying") && session && (
+            <>
+              <AttendanceSessionCard session={session} />
+              {status === "verifying" ? <LocationVerification /> : (
+                <AttendanceForm
+                  values={values}
+                  errors={errors}
+                  isSubmitting={false}
+                  onChange={handleChange}
+                  onSubmit={handleSubmit}
+                  errorMessage={errorMessage}
+                />
+              )}
+            </>
           )}
-        </form>
-      </div>
-    </section>
+          {status === "success" && receipt && (
+            <AttendanceReceipt receipt={receipt} student={values} headingRef={successHeadingRef} />
+          )}
+        </div>
+      </section>
+    </main>
   );
 };
 
-export default StudentLogin;
+export default Attendance;

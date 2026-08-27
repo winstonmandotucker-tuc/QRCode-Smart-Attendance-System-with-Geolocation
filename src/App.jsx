@@ -1,5 +1,4 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import { Analytics } from "@vercel/analytics/react";
 import RegisterLecturer from "./page/RegisterLecturer";
 import LoginLecturer from "./page/LoginLecturer";
 import ClassSchedule from "./page/ClassSchedule";
@@ -8,6 +7,7 @@ import Attendance from "./page/Attendance";
 import SuccessPage from "./page/SuccessPage";
 import ClassDetails from "./page/ClassDetails";
 import PreviousClass from "./page/PreviousClass";
+import ProtectedRoute from "./component/ProtectedRoute";
 
 const router = createBrowserRouter([
   {
@@ -21,7 +21,7 @@ const router = createBrowserRouter([
   },
   {
     path: "/classDetails",
-    element: <ClassDetails />,
+    element: <ProtectedRoute><ClassDetails /></ProtectedRoute>,
   },
   {
     path: "/attendance",
@@ -33,11 +33,11 @@ const router = createBrowserRouter([
   },
   {
     path: "/classSchedule",
-    element: <ClassSchedule />,
+    element: <ProtectedRoute><ClassSchedule /></ProtectedRoute>,
   },
   {
     path: "/previousClass",
-    element: <PreviousClass />,
+    element: <ProtectedRoute><PreviousClass /></ProtectedRoute>,
   },
   {
     path: "/success",
@@ -46,12 +46,7 @@ const router = createBrowserRouter([
 ]);
 
 function App() {
-  return (
-    <>
-      <RouterProvider router={router} />
-      <Analytics />
-    </>
-  );
+  return <RouterProvider router={router} />;
 }
 
 export default App;

@@ -1,10 +1,9 @@
 import toast from "react-hot-toast";
 import { supabase } from "../utils/supabaseClient";
 import useUserDetails from "../hooks/useUserDetails";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import AttendanceListModal from "../component/AttendanceListModal";
 import { Link } from "react-router-dom";
-import { BiArrowBack } from "react-icons/bi";
 import Footer from "../component/Footer";
 
 const PreviousClass = () => {
@@ -17,15 +16,16 @@ const PreviousClass = () => {
   const lecturerId = userDetails?.lecturer_id;
 
   // Function to fetch classes based on lecturer_id
-  const fetchClasses = async () => {
+  const fetchClasses = useCallback(async () => {
     if (!lecturerId) return;
 
     setIsLoading(true);
 
     const { data, error } = await supabase
       .from("classes")
-      .select("*")
-      .eq("lecturer_id", lecturerId);
+      .select("course_id, course_code, course_title, starts_at, ends_at, attendance(student_name, matric_no, recorded_at)")
+      .eq("lecturer_id", lecturerId)
+      .order("starts_at", { ascending: false });
 
     if (error) {
       toast.error(`Error fetching class data: ${error.message}`);
@@ -34,12 +34,12 @@ const PreviousClass = () => {
     }
 
     setIsLoading(false); // Ensure loading state is reset in both cases
-  };
+  }, [lecturerId]);
 
   // Fetch classes when component mounts or lecturerId changes
   useEffect(() => {
     fetchClasses();
-  }, [lecturerId]);
+  }, [fetchClasses]);
 
   // Function to handle opening the attendance modal
   const handleViewAttendance = (classItem) => {
@@ -59,10 +59,7 @@ const PreviousClass = () => {
         <div className="flex">
           <Link to="/classDetails">
             <button className="btn btn-sm rounded-full bg-blue-500 border-none text-white">
-              <span className="hidden xs:block">
-                <BiArrowBack />
-              </span>
-              Back
+              ← Back
             </button>
           </Link>
 
@@ -105,10 +102,10 @@ const PreviousClass = () => {
                 {/* List of Classes */}
                 {classes.map((classItem, index) => {
                   const formattedDate = new Date(
-                    classItem.date
+                    classItem.starts_at
                   ).toLocaleDateString();
                   const formattedTime = new Date(
-                    classItem.time
+                    classItem.starts_at
                   ).toLocaleTimeString([], {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -116,7 +113,7 @@ const PreviousClass = () => {
 
                   return (
                     <div
-                      key={classItem.id}
+                      key={classItem.course_id}
                       className="flex overflow-scroll mb-8 md:grid md:grid-cols-6 gap-4"
                     >
                       <div className="flex gap-4 md:flex-col">

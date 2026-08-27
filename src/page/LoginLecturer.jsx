@@ -7,6 +7,7 @@ import Input from "../component/Input";
 import { Link } from "react-router-dom";
 import Spinner from "../component/Spinner";
 import toast from "react-hot-toast";
+import { friendlyError } from "../utils/validation";
 
 const LoginLecturer = () => {
   const navigate = useNavigate();
@@ -23,7 +24,7 @@ const LoginLecturer = () => {
     try {
       // Sign in the lecturer with email and password
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim().toLowerCase(),
         password,
       });
 
@@ -33,8 +34,9 @@ const LoginLecturer = () => {
       toast.success("Login successful");
       navigate("/classDetails");
     } catch (error) {
-      setError(error.error_description || error.message);
-      toast.error(`${error.error_description || error.message}`);
+      const message = friendlyError(error, "Unable to sign in. Check your credentials and try again.");
+      setError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }

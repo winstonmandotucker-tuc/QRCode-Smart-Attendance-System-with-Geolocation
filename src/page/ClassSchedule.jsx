@@ -5,16 +5,11 @@ import QRCodeModal from "../component/QRCodeModal";
 import scheduleImg from "../../public/scheduleImg.jpg";
 import logo from "../../public/trackAS.png";
 import { supabase } from "../utils/supabaseClient";
-import useUserDetails from "../hooks/useUserDetails";
-import { QRCodeSVG } from "qrcode.react";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
-
-const VERCEL_URL = import.meta.env.VITE_VERCEL_URL;
+import { friendlyError, normalizeText } from "../utils/validation";
 
 const ClassSchedule = () => {
-  const { userDetails } = useUserDetails();
-
   const [formData, setFormData] = useState({
     courseTitle: "",
     courseCode: "",
@@ -29,6 +24,7 @@ const ClassSchedule = () => {
   const [qrData, setQrData] = useState("");
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [isQRModalOpen, setIsQRModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -39,79 +35,42 @@ const ClassSchedule = () => {
     setSelectedLocationCordinate(coordinate);
   };
 
-  const lecturerId = userDetails?.lecturer_id;
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    let locationGeography = null;
-    if (selectedLocationCordinate) {
-      locationGeography = `SRID=4326;POINT(${selectedLocationCordinate.lng} ${selectedLocationCordinate.lat})`;
+    if (!selectedLocationCordinate) {
+      toast.error("Select the class location before continuing.");
+      return;
     }
-
     const { courseTitle, courseCode, lectureVenue, time, date, note } =
       formData;
-
-    const registrationLink = `${VERCEL_URL}/studentLogin?courseCode=${encodeURIComponent(
-      courseCode
-    )}&time=${encodeURIComponent(time)}&lectureVenue=${encodeURIComponent(
-      lectureVenue
-    )}&lat=${selectedLocationCordinate?.lat}&lng=${
-      selectedLocationCordinate?.lng
-    }`;
-
-    // Generate QR code with registration link
-    const qrCodeDataUrl = await new Promise((resolve) => {
-      const svg = document.createElement("div");
-      const qrCode = <QRCodeSVG value={registrationLink} size={256} />;
-      import("react-dom/client").then((ReactDOM) => {
-        ReactDOM.createRoot(svg).render(qrCode);
-        setTimeout(() => {
-          const svgString = new XMLSerializer().serializeToString(
-            svg.querySelector("svg")
-          );
-          const dataUrl = `data:image/svg+xml;base64,${btoa(svgString)}`;
-          resolve(dataUrl);
-        }, 0);
-      });
+    const startsAt = new Date(`${date}T${time}`);
+    if (Number.isNaN(startsAt.getTime())) {
+      toast.error("Enter a valid class date and time.");
+      return;
+    }
+    const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+    setIsSubmitting(true);
+    const { data, error } = await supabase.rpc("create_class_session", {
+      p_course_title: normalizeText(courseTitle),
+      p_course_code: normalizeText(courseCode).toUpperCase(),
+      p_location_name: normalizeText(lectureVenue),
+      p_latitude: selectedLocationCordinate.lat,
+      p_longitude: selectedLocationCordinate.lng,
+      p_starts_at: startsAt.toISOString(),
+      p_ends_at: endsAt.toISOString(),
+      p_note: normalizeText(note),
+      p_radius_m: 50,
     });
+    setIsSubmitting(false);
 
-    // Save the data to Supabase
-    const { data, error } = await supabase
-      .from("classes")
-      .insert([
-        {
-          course_title: courseTitle,
-          course_code: courseCode,
-          time: new Date(`${date}T${time}`).toISOString(),
-          date: new Date(date).toISOString(),
-          location: locationGeography,
-          note: note,
-          qr_code: qrCodeDataUrl,
-          lecturer_id: lecturerId,
-          location_name: lectureVenue,
-        },
-      ])
-      .select("course_id");
-
-    if (error) {
-      toast.error(`Error inserting class schedule data, ${error.message}`);
-      console.error("Error inserting data:", error);
+    if (error || !data?.[0]) {
+      toast.error(friendlyError(error, "Unable to create the class. Review the details and try again."));
     } else {
       toast.success("Class schedule created successfully");
-
-      // Extract and use the generated course_id
-      const generatedCourseId = data[0]?.course_id;
-      const updatedRegistrationLink = `${VERCEL_URL}/attendance?courseId=${encodeURIComponent(
-        generatedCourseId
-      )}&time=${encodeURIComponent(time)}&courseCode=${encodeURIComponent(
-        courseCode
-      )}&lat=${selectedLocationCordinate?.lat}&lng=${
-        selectedLocationCordinate?.lng
-      }`;
-
-      // Set the QR code data and open the QR modal
-      setQrData(updatedRegistrationLink);
+      const attendanceUrl = new URL("/attendance", window.location.origin);
+      attendanceUrl.searchParams.set("session", data[0].course_id);
+      attendanceUrl.searchParams.set("token", data[0].token);
+      setQrData(attendanceUrl.toString());
       setIsQRModalOpen(true);
     }
   };
@@ -197,9 +156,10 @@ const ClassSchedule = () => {
               />
               <button
                 type="submit"
+                disabled={isSubmitting}
                 className="w-full btn bg-blue-500 text-white hover:bg-blue-600 transition-colors mt-4"
               >
-                Generate QR Code
+                {isSubmitting ? "Creating secure session…" : "Generate QR Code"}
               </button>
             </form>
           </div>

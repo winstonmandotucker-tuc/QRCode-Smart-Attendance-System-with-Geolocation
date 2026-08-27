@@ -16,7 +16,7 @@ const ClassDetails = () => {
             <img src={logo} alt="logo" />
           </div>
           <h2 className="lg:text-4xl text-neutral-800 md:text-2xl text-xl font-bold mt-2 text-center">
-            Welcome, {userDetails?.fullName}
+            Welcome, {userDetails?.full_name}
           </h2>
         </div>
         <div className="flex gap-x-4">
