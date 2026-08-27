@@ -47,3 +47,15 @@ Checked each brief contract against the migration, including exact enum values a
 ## Concerns
 
 The SQL migration and verification have not been parsed or executed by PostgreSQL, so database syntax, Supabase Auth schema compatibility, runtime RLS behavior, and Database Advisor findings remain unverified. The migration file was not produced by a successful CLI invocation because both supported CLI acquisition paths timed out. These are deployment blockers, not optional follow-up work.
+
+## Spec-review follow-up
+
+The security review found that the legacy `create_class_session()` definer trusted only `auth.uid()`. Because the revised signup trigger creates the legacy `lecturers` row while the authoritative profile is still pending, the legacy foreign key no longer represented approval. The same stale assumption existed in class read/update and attendance owner policies. The bootstrap RPC also relied only on its ACL, leaving no defense if a later grant widened execution.
+
+Added the mandatory infrastructure-free `test/migration-identity-access.test.js`. Its initial focused run was a genuine RED: 5 tests ran, 2 passed and 3 failed for the missing class-function guard, missing policy replacements, and missing bootstrap caller check. After the fix, the same focused suite passed 5/5.
+
+`create_class_session()` is now replaced by this migration and rejects callers unless `private.has_active_role('lecturer')` is true before its insert. The legacy class read/update and attendance owner-read policies are replaced and require the same active lecturer check in addition to ownership. `bootstrap_first_admin()` now requires `session_user = 'postgres'` inside its definer body before locking or mutating any role. Its existing postgres-only grant and single-admin lock remain in place.
+
+The executable PostgreSQL verification was extended to assert that a pending lecturer is denied class creation and an administrator-approved lecturer succeeds. The remaining legacy definers were audited: `handle_new_lecturer()` is trigger-only; `get_attendance_session()` is an intentionally bearer-token-gated read; `mark_attendance()` is the intentionally public bearer-token/geolocation attendance mutation. The identity review, roster, and summary definers already require active administrator status.
+
+Follow-up verification: Node tests 15/15 passed (including the 5 migration contract tests), Vitest tests 7/7 passed, ESLint exited 0, Vite build exited 0 with the pre-existing chunk-size warning, and `git diff --check` exited 0. Live execution of `test/sql/identity_access_verification.sql` remains blocked by the previously documented PostgreSQL/Supabase runtime limitation. The historical CLI-generation deviation remains documented; the already-committed migration was not renamed.

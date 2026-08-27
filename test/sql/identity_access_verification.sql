@@ -130,6 +130,32 @@ values
     now()
   );
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+do $verification$
+begin
+  begin
+    perform public.create_class_session(
+      'Pending Lecturer Class',
+      'PEN101',
+      'Verification Hall',
+      8.484,
+      -13.234,
+      now(),
+      now() + interval '1 hour',
+      '',
+      50
+    );
+    raise exception 'pending lecturer unexpectedly created a class';
+  exception
+    when insufficient_privilege then null;
+  end;
+end
+$verification$;
+
+reset role;
+
 select public.bootstrap_first_admin(
   '10000000-0000-4000-8000-000000000001',
   'Verification Admin'
@@ -241,6 +267,22 @@ do $verification$
 declare
   v_count bigint;
 begin
+  select count(*) into v_count
+  from public.create_class_session(
+    'Approved Lecturer Class',
+    'APP101',
+    'Verification Hall',
+    8.484,
+    -13.234,
+    now(),
+    now() + interval '1 hour',
+    '',
+    50
+  );
+  if v_count <> 1 then
+    raise exception 'active lecturer could not create a class';
+  end if;
+
   select count(*) into v_count from public.profiles;
   if v_count <> 1 then
     raise exception 'lecturer should see only their own profile, saw %', v_count;

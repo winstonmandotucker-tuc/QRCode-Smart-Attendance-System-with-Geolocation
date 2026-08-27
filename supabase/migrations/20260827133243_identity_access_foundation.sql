@@ -62,6 +62,85 @@ revoke all on function private.has_active_role(public.app_role) from public, ano
 grant usage on schema private to authenticated;
 grant execute on function private.has_active_role(public.app_role) to authenticated;
 
+create or replace function public.create_class_session(
+  p_course_title text,
+  p_course_code text,
+  p_location_name text,
+  p_latitude double precision,
+  p_longitude double precision,
+  p_starts_at timestamptz,
+  p_ends_at timestamptz,
+  p_note text default '',
+  p_radius_m integer default 50
+)
+returns table(course_id uuid, token text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_id uuid;
+begin
+  if not private.has_active_role('lecturer'::public.app_role) then
+    raise exception 'active lecturer access required' using errcode = '42501';
+  end if;
+
+  insert into public.classes (
+    lecturer_id,
+    course_title,
+    course_code,
+    location_name,
+    latitude,
+    longitude,
+    starts_at,
+    ends_at,
+    note,
+    radius_m,
+    token_hash
+  )
+  values (
+    (select auth.uid()),
+    trim(p_course_title),
+    upper(trim(p_course_code)),
+    trim(p_location_name),
+    p_latitude,
+    p_longitude,
+    p_starts_at,
+    p_ends_at,
+    trim(coalesce(p_note, '')),
+    p_radius_m,
+    encode(extensions.digest(v_token, 'sha256'), 'hex')
+  )
+  returning classes.course_id into v_id;
+
+  return query select v_id, v_token;
+end;
+$$;
+
+revoke all on function public.create_class_session(
+  text,
+  text,
+  text,
+  double precision,
+  double precision,
+  timestamptz,
+  timestamptz,
+  text,
+  integer
+) from public, anon, authenticated;
+grant execute on function public.create_class_session(
+  text,
+  text,
+  text,
+  double precision,
+  double precision,
+  timestamptz,
+  timestamptz,
+  text,
+  integer
+) to authenticated;
+
 insert into public.profiles (user_id, display_name, phone_number, status)
 select l.lecturer_id, l.full_name, l.phone_number, 'pending'::public.account_status
 from public.lecturers l
@@ -106,6 +185,45 @@ alter table public.profiles enable row level security;
 alter table public.user_roles enable row level security;
 alter table public.student_roster enable row level security;
 alter table public.audit_events enable row level security;
+
+drop policy if exists classes_owner_read on public.classes;
+create policy classes_owner_read
+on public.classes
+for select
+to authenticated
+using (
+  (select auth.uid()) = lecturer_id
+  and (select private.has_active_role('lecturer'::public.app_role))
+);
+
+drop policy if exists classes_owner_update on public.classes;
+create policy classes_owner_update
+on public.classes
+for update
+to authenticated
+using (
+  (select auth.uid()) = lecturer_id
+  and (select private.has_active_role('lecturer'::public.app_role))
+)
+with check (
+  (select auth.uid()) = lecturer_id
+  and (select private.has_active_role('lecturer'::public.app_role))
+);
+
+drop policy if exists attendance_owner_read on public.attendance;
+create policy attendance_owner_read
+on public.attendance
+for select
+to authenticated
+using (
+  (select private.has_active_role('lecturer'::public.app_role))
+  and exists (
+    select 1
+    from public.classes c
+    where c.course_id = attendance.course_id
+      and c.lecturer_id = (select auth.uid())
+  )
+);
 
 create policy profiles_read_self_or_admin
 on public.profiles
@@ -288,6 +406,10 @@ as $$
 declare
   v_display_name text := trim(coalesce(p_display_name, ''));
 begin
+  if session_user <> 'postgres' then
+    raise exception 'postgres session required' using errcode = '42501';
+  end if;
+
   lock table public.user_roles in share row exclusive mode;
 
   if exists (

@@ -34,3 +34,10 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 - TDD evidence: verification SQL was authored before migration implementation. Observable database RED/GREEN could not run because no PostgreSQL client/server, container runtime, live database credentials, or usable Supabase CLI connection was available. CLI 2.115.0 package and direct-binary downloads timed out.
 - Offline verification: Node 10/10 pass, Vitest 7/7 pass, ESLint exit 0, Vite build exit 0 with the pre-existing chunk-size warning, `git diff --check` exit 0.
 - Deployment gate: apply to a disposable Supabase database and run the SQL verification with `ON_ERROR_STOP`; do not deploy before it passes.
+
+### Spec-review security follow-up
+
+- Root cause: the signup trigger gave pending users a legacy `lecturers` row, while `create_class_session()` authorized only on `auth.uid()` and its foreign key. The legacy class/attendance owner policies likewise checked ownership without authoritative role/status. `bootstrap_first_admin()` depended only on its function ACL.
+- RED: `node --test test/migration-identity-access.test.js` reported 2 pass / 3 fail: missing active-lecturer guard, unreplaced legacy policies, and missing bootstrap caller check.
+- Fix: `create_class_session()` now checks the authoritative active lecturer role before mutation; class read/update and attendance read owner policies also require it. The bootstrap function checks `session_user = 'postgres'` before locks or writes. Public bearer-token attendance functions remain intentionally token-authorized; identity administrator mutations already enforce active-admin status.
+- GREEN: the focused Node contract passed 5/5. The executable SQL verification additionally covers pending lecturer denial and approved lecturer class creation.
