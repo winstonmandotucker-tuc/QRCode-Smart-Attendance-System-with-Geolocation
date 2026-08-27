@@ -41,3 +41,11 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 - RED: `node --test test/migration-identity-access.test.js` reported 2 pass / 3 fail: missing active-lecturer guard, unreplaced legacy policies, and missing bootstrap caller check.
 - Fix: `create_class_session()` now checks the authoritative active lecturer role before mutation; class read/update and attendance read owner policies also require it. The bootstrap function checks `session_user = 'postgres'` before locks or writes. Public bearer-token attendance functions remain intentionally token-authorized; identity administrator mutations already enforce active-admin status.
 - GREEN: the focused Node contract passed 5/5. The executable SQL verification additionally covers pending lecturer denial and approved lecturer class creation.
+
+### Database-verification gate follow-up
+
+- RED/GREEN: `test/identity-db-verifier.test.js` initially failed 4/4 because the opt-in command, wrapper, and safety validation were absent; it passed 4/4 after implementation.
+- Added `pnpm test:identity-db`, which executes the transactional SQL through `psql` only when `IDENTITY_TEST_DATABASE_URL` and `IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database` are explicit. Remote test databases require the second exact confirmation `IDENTITY_DB_VERIFY_ALLOW_REMOTE_TEST=identity-access-remote-test-database`; production-looking names are rejected, credentials stay out of process arguments, and ordinary `DATABASE_URL` is ignored.
+- Expanded the SQL gate to assert catalog and actual-call denial for every protected RPC as `anon`; approved lecturer class creation; and suspended lecturer denial for class creation, class read/update, and attendance read.
+- Mandatory pre-deploy gate: run the opt-in command against a disposable database after applying migrations. It has not run locally because `psql` and a disposable PostgreSQL/Supabase runtime remain unavailable.
+- Final offline verification: Node 19/19 pass, Vitest 7/7 pass, ESLint exit 0, Vite build exit 0 with the existing chunk-size warning, and `git diff --check` exit 0.

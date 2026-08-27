@@ -57,8 +57,17 @@ begin
     end if;
   end loop;
 
-  if has_function_privilege('anon', 'public.get_my_access()', 'execute') then
-    raise exception 'anon unexpectedly has EXECUTE on get_my_access()';
+  if has_function_privilege('anon', 'public.get_my_access()', 'execute')
+     or has_function_privilege('anon', 'public.get_admin_access_summary()', 'execute')
+     or has_function_privilege('anon', 'public.review_lecturer(uuid,boolean,text)', 'execute')
+     or has_function_privilege('anon', 'public.add_student_roster_entry(text,text,text,text)', 'execute')
+     or has_function_privilege(
+       'anon',
+       'public.create_class_session(text,text,text,double precision,double precision,timestamptz,timestamptz,text,integer)',
+       'execute'
+     )
+     or has_function_privilege('anon', 'public.bootstrap_first_admin(uuid,text)', 'execute') then
+    raise exception 'anon unexpectedly has EXECUTE on an authenticated or administrator RPC';
   end if;
 
   if not has_function_privilege('authenticated', 'public.get_my_access()', 'execute')
@@ -328,6 +337,76 @@ begin
 end
 $verification$;
 
+reset role;
+
+insert into public.attendance (
+  course_id,
+  matric_no,
+  student_name,
+  reported_latitude,
+  reported_longitude,
+  reported_accuracy_m,
+  calculated_distance_m
+)
+select
+  c.course_id,
+  'VER/001',
+  'RLS Verification Student',
+  8.484,
+  -13.234,
+  5,
+  0
+from public.classes c
+where c.course_title = 'Approved Lecturer Class';
+
+update public.profiles
+set status = 'suspended'
+where user_id = '10000000-0000-4000-8000-000000000002';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+do $verification$
+declare
+  v_count bigint;
+begin
+  begin
+    perform public.create_class_session(
+      'Suspended Lecturer Class',
+      'SUS101',
+      'Verification Hall',
+      8.484,
+      -13.234,
+      now(),
+      now() + interval '1 hour',
+      '',
+      50
+    );
+    raise exception 'suspended lecturer unexpectedly created a class';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  select count(*) into v_count from public.classes;
+  if v_count <> 0 then
+    raise exception 'suspended lecturer unexpectedly read % class rows', v_count;
+  end if;
+
+  select count(*) into v_count from public.attendance;
+  if v_count <> 0 then
+    raise exception 'suspended lecturer unexpectedly read % attendance rows', v_count;
+  end if;
+
+  update public.classes
+  set is_active = false
+  where course_title = 'Approved Lecturer Class';
+  get diagnostics v_count = row_count;
+  if v_count <> 0 then
+    raise exception 'suspended lecturer unexpectedly updated % class rows', v_count;
+  end if;
+end
+$verification$;
+
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 
 do $verification$
@@ -354,6 +433,63 @@ begin
   begin
     perform public.get_my_access();
     raise exception 'anonymous get_my_access() unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.get_admin_access_summary();
+    raise exception 'anonymous get_admin_access_summary() unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.review_lecturer(
+      '10000000-0000-4000-8000-000000000002',
+      true,
+      'anonymous review'
+    );
+    raise exception 'anonymous review_lecturer() unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.add_student_roster_entry(
+      'ANON/001',
+      'Anonymous Student',
+      'anonymous@example.invalid',
+      null
+    );
+    raise exception 'anonymous add_student_roster_entry() unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.create_class_session(
+      'Anonymous Class',
+      'ANO101',
+      'Verification Hall',
+      8.484,
+      -13.234,
+      now(),
+      now() + interval '1 hour',
+      '',
+      50
+    );
+    raise exception 'anonymous create_class_session() unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.bootstrap_first_admin(
+      '10000000-0000-4000-8000-000000000002',
+      'Anonymous Admin'
+    );
+    raise exception 'anonymous bootstrap_first_admin() unexpectedly succeeded';
   exception
     when insufficient_privilege then null;
   end;

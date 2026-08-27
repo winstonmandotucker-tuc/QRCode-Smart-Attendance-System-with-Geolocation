@@ -59,3 +59,21 @@ Added the mandatory infrastructure-free `test/migration-identity-access.test.js`
 The executable PostgreSQL verification was extended to assert that a pending lecturer is denied class creation and an administrator-approved lecturer succeeds. The remaining legacy definers were audited: `handle_new_lecturer()` is trigger-only; `get_attendance_session()` is an intentionally bearer-token-gated read; `mark_attendance()` is the intentionally public bearer-token/geolocation attendance mutation. The identity review, roster, and summary definers already require active administrator status.
 
 Follow-up verification: Node tests 15/15 passed (including the 5 migration contract tests), Vitest tests 7/7 passed, ESLint exited 0, Vite build exited 0 with the pre-existing chunk-size warning, and `git diff --check` exited 0. Live execution of `test/sql/identity_access_verification.sql` remains blocked by the previously documented PostgreSQL/Supabase runtime limitation. The historical CLI-generation deviation remains documented; the already-committed migration was not renamed.
+
+## Database-verification gate follow-up
+
+Expanded `test/sql/identity_access_verification.sql` so `anon` is checked both through catalog privileges and actual denied calls for `get_my_access`, `get_admin_access_summary`, `review_lecturer`, `add_student_roster_entry`, `create_class_session`, and `bootstrap_first_admin`. The same transaction proves approved lecturer class creation, seeds an owned attendance row, suspends the lecturer, then verifies class creation, class visibility, attendance visibility, and class updates are denied.
+
+Added the dependency-free `scripts/verify-identity-access-db.js` and package command `pnpm test:identity-db`. This command is deliberately excluded from the ordinary `pnpm test` suite. It requires:
+
+```bash
+IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database \
+IDENTITY_TEST_DATABASE_URL='postgresql://USER:PASSWORD@127.0.0.1:54322/postgres' \
+pnpm test:identity-db
+```
+
+Remote disposable test databases additionally require `IDENTITY_DB_VERIFY_ALLOW_REMOTE_TEST=identity-access-remote-test-database`. The wrapper ignores generic `DATABASE_URL`, rejects production-looking targets, requires the extra remote confirmation, passes the connection URL through `PGDATABASE` rather than process arguments, and fails closed when `psql` is unavailable. `test/identity-db-verifier.test.js` recorded RED at 0/4 before the wiring existed and GREEN at 4/4 afterward.
+
+This package command is a mandatory pre-deploy gate after migrations are applied to a disposable database. It has not executed locally: no `psql` client or disposable PostgreSQL/Supabase runtime is available. The live SQL result therefore remains the unresolved deployment gate.
+
+Final offline verification passed 19/19 Node tests and 7/7 Vitest tests; ESLint, the Vite production build, and `git diff --check` exited 0. The focused verifier test recorded RED at 0/4 and GREEN at 4/4. A direct invocation of the wrapper without confirmation exited 1 with its safe refusal message; no database credentials were supplied or logged.
