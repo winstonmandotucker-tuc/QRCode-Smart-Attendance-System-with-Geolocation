@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "../utils/supabaseClient";
+import { AccessContext } from "./useAccess";
+
+/* eslint-disable react/prop-types */
+
+const INITIAL_ACCESS = {
+  user: null,
+  access: null,
+  state: "loading",
+  error: null,
+};
+
+function firstAccessRow(data) {
+  return Array.isArray(data) ? (data[0] ?? null) : null;
+}
+
+export default function AccessProvider({ children, client = supabase }) {
+  const [snapshot, setSnapshot] = useState(INITIAL_ACCESS);
+  const mountedRef = useRef(false);
+  const requestIdRef = useRef(0);
+  const signingOutRef = useRef(false);
+
+  const loadAccess = useCallback(
+    async ({ clear = true } = {}) => {
+      const requestId = ++requestIdRef.current;
+
+      if (clear && mountedRef.current) {
+        setSnapshot((current) => ({
+          user: current.user,
+          access: null,
+          state: "loading",
+          error: null,
+        }));
+      }
+
+      let userResult;
+      try {
+        userResult = await client.auth.getUser();
+      } catch (error) {
+        userResult = { data: { user: null }, error };
+      }
+
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
+
+      if (userResult.error) {
+        setSnapshot({
+          user: null,
+          access: null,
+          state: "error",
+          error: userResult.error,
+        });
+        return;
+      }
+
+      const user = userResult.data?.user ?? null;
+      if (!user) {
+        setSnapshot({
+          user: null,
+          access: null,
+          state: "anonymous",
+          error: null,
+        });
+        return;
+      }
+
+      let accessResult;
+      try {
+        accessResult = await client.rpc("get_my_access");
+      } catch (error) {
+        accessResult = { data: null, error };
+      }
+
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
+
+      if (accessResult.error) {
+        setSnapshot({
+          user,
+          access: null,
+          state: "error",
+          error: accessResult.error,
+        });
+        return;
+      }
+
+      const access = firstAccessRow(accessResult.data);
+      setSnapshot({
+        user,
+        access,
+        state: access ? "ready" : "denied",
+        error: null,
+      });
+    },
+    [client],
+  );
+
+  const refresh = useCallback(() => loadAccess(), [loadAccess]);
+
+  const signOut = useCallback(async () => {
+    signingOutRef.current = true;
+    ++requestIdRef.current;
+    setSnapshot({
+      user: null,
+      access: null,
+      state: "anonymous",
+      error: null,
+    });
+
+    let result;
+    try {
+      result = await client.auth.signOut();
+    } catch (error) {
+      result = { error };
+    } finally {
+      ++requestIdRef.current;
+      signingOutRef.current = false;
+      if (mountedRef.current) {
+        setSnapshot({
+          user: null,
+          access: null,
+          state: "anonymous",
+          error: null,
+        });
+      }
+    }
+
+    return result;
+  }, [client]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void loadAccess({ clear: false });
+
+    const { data } = client.auth.onAuthStateChange(() => {
+      if (!mountedRef.current || signingOutRef.current) {
+        return;
+      }
+
+      ++requestIdRef.current;
+      setSnapshot({
+        user: null,
+        access: null,
+        state: "loading",
+        error: null,
+      });
+
+      queueMicrotask(() => {
+        if (mountedRef.current && !signingOutRef.current) {
+          void loadAccess({ clear: false });
+        }
+      });
+    });
+
+    return () => {
+      mountedRef.current = false;
+      data?.subscription?.unsubscribe();
+    };
+  }, [client, loadAccess]);
+
+  const value = useMemo(
+    () => ({ ...snapshot, refresh, signOut }),
+    [refresh, signOut, snapshot],
+  );
+
+  return (
+    <AccessContext.Provider value={value}>{children}</AccessContext.Provider>
+  );
+}

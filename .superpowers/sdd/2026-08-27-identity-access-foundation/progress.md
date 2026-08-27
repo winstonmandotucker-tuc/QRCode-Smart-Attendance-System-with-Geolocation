@@ -49,3 +49,13 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 - Expanded the SQL gate to assert catalog and actual-call denial for every protected RPC as `anon`; approved lecturer class creation; and suspended lecturer denial for class creation, class read/update, and attendance read.
 - Mandatory pre-deploy gate: run the opt-in command against a disposable database after applying migrations. It has not run locally because `psql` and a disposable PostgreSQL/Supabase runtime remain unavailable.
 - Final offline verification: Node 19/19 pass, Vitest 7/7 pass, ESLint exit 0, Vite build exit 0 with the existing chunk-size warning, and `git diff --check` exit 0.
+
+## Task 2 — centralized access decisions/provider
+
+- Status: implementation complete and locally verified.
+- Added immutable role/status vocabulary plus fail-closed `resolveAccessDestination(access)` and `canAccess({ access, roles })` decisions in `src/auth/access.js`.
+- Added the injectable `AccessProvider` and guarded `useAccess()` hook. The provider verifies the caller with `auth.getUser()`, loads only `rpc('get_my_access')`, exposes the planned six-value contract, clears stale access before auth-event reloads, invalidates overlapping requests, unsubscribes on cleanup, and clears local identity/access even when sign-out returns or throws an error. It does not write tokens or access data to browser storage.
+- RED/GREEN: `test/access.test.js` first failed with `ERR_MODULE_NOT_FOUND` for `src/auth/access.js`, then passed 6/6. `test/access-provider.test.jsx` first failed to resolve `AccessProvider`, then passed 8/8 after implementation. Self-review identified that the public `refresh()` contract lacked direct mutation protection; with `refresh` temporarily absent, the new test failed 1/9 because access remained `admin`, then passed 9/9 after the minimal implementation was restored.
+- Provider coverage: authenticated/active, anonymous, missing access row, RPC failure, authoritative `getUser()` instead of `getSession()`, auth-change stale-state clearing/reload, explicit refresh, failed sign-out clearing, subscription cleanup, and outside-provider developer error.
+- Verification: focused Node access tests 6/6 pass; focused provider tests 9/9 pass; full Node tests 25/25 pass; full Vitest tests 16/16 pass; ESLint exit 0; Vite build exit 0 with the pre-existing chunk-size warning; `git diff --check` exit 0.
+- Remaining integration boundary: Task 3 will mount the provider and replace legacy session-only route guards. Task 1's disposable-database verification remains a separate pre-deploy gate.
