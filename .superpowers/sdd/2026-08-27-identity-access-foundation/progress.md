@@ -59,3 +59,10 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 - Provider coverage: authenticated/active, anonymous, missing access row, RPC failure, authoritative `getUser()` instead of `getSession()`, auth-change stale-state clearing/reload, explicit refresh, failed sign-out clearing, subscription cleanup, and outside-provider developer error.
 - Verification: focused Node access tests 6/6 pass; focused provider tests 9/9 pass; full Node tests 25/25 pass; full Vitest tests 16/16 pass; ESLint exit 0; Vite build exit 0 with the pre-existing chunk-size warning; `git diff --check` exit 0.
 - Remaining integration boundary: Task 3 will mount the provider and replace legacy session-only route guards. Task 1's disposable-database verification remains a separate pre-deploy gate.
+
+### Spec-review branch-order follow-up
+
+- Root cause: `resolveAccessDestination` interpreted `status === 'pending'` before validating `role`, so malformed access such as `{ status: 'pending' }` or `{ role: 'owner', status: 'pending' }` reached the pending route instead of failing closed.
+- RED: the focused access suite passed 6/7 and the new missing/unknown-role precedence test failed because it received `/account/pending` rather than `/account/denied`.
+- Fix: known-role validation now occurs immediately after the explicit anonymous case and before pending, rejected, suspended, unknown, or active status routing. Valid active role homes and valid pending lecturer routing are unchanged.
+- GREEN: the focused access suite passed 7/7. Final follow-up verification passed 26/26 Node tests and 16/16 Vitest tests; the provider-focused suite passed 9/9; ESLint, Vite build, and diff checks exited 0. The existing Vite chunk-size warning remains.

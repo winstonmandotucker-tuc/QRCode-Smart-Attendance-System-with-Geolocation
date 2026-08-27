@@ -2,7 +2,7 @@
 
 ## Implementation
 
-Added one pure access-decision module with frozen `ACCESS_ROLES` and `ACCESS_STATUSES` arrays. `resolveAccessDestination(access)` sends anonymous callers to `/loginLecturer`, active known roles to their own workspaces, pending accounts to `/account/pending`, and malformed, unknown, rejected, or suspended access to `/account/denied`. `canAccess({ access, roles })` returns true only for an active known role explicitly included by the caller.
+Added one pure access-decision module with frozen `ACCESS_ROLES` and `ACCESS_STATUSES` arrays. `resolveAccessDestination(access)` sends anonymous callers to `/loginLecturer`, active known roles to their own workspaces, known-role pending accounts to `/account/pending`, and malformed, unknown-role, rejected, or suspended access to `/account/denied`. Role validity is established before status-specific routing. `canAccess({ access, roles })` returns true only for an active known role explicitly included by the caller.
 
 Added an injectable `AccessProvider` backed by the existing Supabase client by default. It verifies identity with `auth.getUser()` and loads authoritative authorization only through `rpc('get_my_access')`; it never uses `getSession()` as the authorization decision. Its context exposes exactly `{ user, access, state, error, refresh, signOut }`, with `state` limited by implementation paths to `loading`, `anonymous`, `ready`, `denied`, or `error`.
 
@@ -17,6 +17,7 @@ Auth changes synchronously remove stale access and enter `loading`, then reload 
 - Provider RED: `pnpm vitest run test/access-provider.test.jsx` failed because `src/auth/AccessProvider` did not exist.
 - Provider GREEN: the focused provider suite passed 8/8 after the provider/hook implementation; expected React stderr from the outside-provider assertion was then locally suppressed so verification output remained clean.
 - Refresh mutation check: after self-review, the public `refresh()` implementation was temporarily removed and a consumer test was added. The focused suite failed 1/9 because access remained `admin`; restoring the minimal callback made the suite pass 9/9.
+- Spec-review regression RED: the missing/unknown-role precedence test made the focused access suite fail 1/7 because malformed pending access resolved to `/account/pending`. Moving role validation before every status-specific branch made the focused suite pass 7/7 while preserving valid-role destinations.
 
 ## Verification
 
@@ -27,6 +28,13 @@ Auth changes synchronously remove stale access and enter `loading`, then reload 
 - `pnpm build`: exit 0; Vite retained the pre-existing warning for a minified chunk larger than 500 kB.
 - `git diff --check`: exit 0.
 - Review scan found no `localStorage`, `sessionStorage`, or production `getSession()` use in `src/auth`.
+
+### Spec-review follow-up verification
+
+- Focused access decisions: 7/7 passed.
+- Focused provider behavior: 9/9 passed.
+- Full suite: 26/26 Node tests and 16/16 Vitest tests passed.
+- ESLint, Vite build, and diff checks exited 0; the pre-existing Vite chunk-size warning remains.
 
 ## Files changed
 

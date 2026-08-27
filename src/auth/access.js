@@ -17,11 +17,15 @@ export function resolveAccessDestination(access) {
     return "/loginLecturer";
   }
 
+  if (!ACCESS_ROLES.includes(access?.role)) {
+    return "/account/denied";
+  }
+
   if (access?.status === "pending") {
     return "/account/pending";
   }
 
-  if (access?.status !== "active" || !ACCESS_ROLES.includes(access.role)) {
+  if (access?.status !== "active") {
     return "/account/denied";
   }
 

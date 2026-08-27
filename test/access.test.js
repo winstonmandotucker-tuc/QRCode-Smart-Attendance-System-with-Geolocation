@@ -53,6 +53,18 @@ test("routes malformed or unknown access records to denial", () => {
   );
 });
 
+test("denies missing or unknown roles before status-specific routing", () => {
+  for (const access of [
+    { status: "pending" },
+    { role: "owner", status: "pending" },
+    { role: null, status: "pending" },
+    { role: "owner", status: "suspended" },
+    { role: "owner", status: "rejected" },
+  ]) {
+    assert.equal(resolveAccessDestination(access), "/account/denied");
+  }
+});
+
 test("allows only active accounts whose role is explicitly listed", () => {
   assert.equal(
     canAccess({
