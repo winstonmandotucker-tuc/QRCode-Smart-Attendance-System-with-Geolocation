@@ -245,6 +245,38 @@ describe("account-state pages", () => {
     ).toBeTruthy();
   });
 
+  it("lets a pending lecturer check approval again", () => {
+    const refresh = vi.fn();
+    accessHook.current = {
+      ...accessHook.current,
+      user: { id: activeLecturer.user_id },
+      access: { ...activeLecturer, status: "pending" },
+      state: "ready",
+      refresh,
+    };
+
+    renderAccountPage(<PendingApproval />, "/account/pending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a pending lecturer sign out through the access provider", () => {
+    const signOut = vi.fn();
+    accessHook.current = {
+      ...accessHook.current,
+      user: { id: activeLecturer.user_id },
+      access: { ...activeLecturer, status: "pending" },
+      state: "ready",
+      signOut,
+    };
+
+    renderAccountPage(<PendingApproval />, "/account/pending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
   it("redirects an active account away from the pending page without looping", () => {
     accessHook.current = {
       ...accessHook.current,
@@ -287,6 +319,58 @@ describe("account-state pages", () => {
       screen.getByRole("heading", { name: "Account access unavailable" }),
     ).toBeTruthy();
     expect(screen.queryByTestId("pathname")).toBeNull();
+  });
+
+  it("lets a denied user refresh access and sign out", () => {
+    const refresh = vi.fn();
+    const signOut = vi.fn();
+    accessHook.current = {
+      ...accessHook.current,
+      user: { id: activeLecturer.user_id },
+      access: { ...activeLecturer, status: "suspended" },
+      state: "ready",
+      refresh,
+      signOut,
+    };
+
+    renderAccountPage(<DeniedAccessPage />, "/account/denied");
+
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no account actions while access is unresolved", () => {
+    renderAccountPage(<PendingApproval />, "/account/pending");
+
+    expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("offers one retry and one sign-out action after an account RPC error", () => {
+    const refresh = vi.fn();
+    const signOut = vi.fn();
+    accessHook.current = {
+      ...accessHook.current,
+      user: { id: activeLecturer.user_id },
+      state: "error",
+      error: new Error("RPC unavailable"),
+      refresh,
+      signOut,
+    };
+
+    renderAccountPage(<PendingApproval />, "/account/pending");
+
+    const retryButtons = screen.getAllByRole("button", { name: "Try again" });
+    const signOutButtons = screen.getAllByRole("button", { name: "Sign out" });
+    expect(retryButtons).toHaveLength(1);
+    expect(signOutButtons).toHaveLength(1);
+    fireEvent.click(retryButtons[0]);
+    fireEvent.click(signOutButtons[0]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 
   it("keeps malformed active access on a stable denied page", () => {

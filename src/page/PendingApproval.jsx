@@ -7,14 +7,14 @@ import AccessState, {
 } from "../component/AccessState";
 
 export default function PendingApproval() {
-  const { access, state, refresh } = useAccess();
+  const { access, state, refresh, signOut } = useAccess();
 
   if (state === "loading") {
     return <LoadingAccessState />;
   }
 
   if (state === "error") {
-    return <AccessErrorState onRetry={refresh} />;
+    return <AccessErrorState onRetry={refresh} onSignOut={signOut} />;
   }
 
   if (state === "anonymous") {
@@ -29,7 +29,10 @@ export default function PendingApproval() {
     return (
       <AccessState
         title="Registration under review"
-        message="Your lecturer account is waiting for administrator approval. You can sign in after your school approves it."
+        message="Your lecturer account is waiting for administrator approval. Check again after your school reviews it."
+        onRetry={refresh}
+        retryLabel="Check again"
+        onSignOut={signOut}
       />
     );
   }

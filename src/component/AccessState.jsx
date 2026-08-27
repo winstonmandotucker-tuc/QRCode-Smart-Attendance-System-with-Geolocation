@@ -11,6 +11,8 @@ export default function AccessState({
   busy = false,
   error = false,
   onRetry,
+  retryLabel = "Try again",
+  onSignOut,
 }) {
   return (
     <main
@@ -24,14 +26,27 @@ export default function AccessState({
         {busy && <Spinner />}
         <h1 className="mt-4 text-2xl font-bold text-slate-900">{title}</h1>
         <p className="mt-3 text-slate-600">{message}</p>
-        {onRetry && (
-          <button
-            className="btn mt-6 bg-[#000D46] text-white"
-            type="button"
-            onClick={onRetry}
-          >
-            Try again
-          </button>
+        {(onRetry || onSignOut) && (
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {onRetry && (
+              <button
+                className="btn bg-[#000D46] text-white"
+                type="button"
+                onClick={onRetry}
+              >
+                {retryLabel}
+              </button>
+            )}
+            {onSignOut && (
+              <button
+                className="btn bg-transparent text-slate-900"
+                type="button"
+                onClick={onSignOut}
+              >
+                Sign out
+              </button>
+            )}
+          </div>
         )}
       </section>
     </main>
@@ -48,18 +63,19 @@ export function LoadingAccessState() {
   );
 }
 
-export function AccessErrorState({ onRetry }) {
+export function AccessErrorState({ onRetry, onSignOut }) {
   return (
     <AccessState
       error
       title="We could not verify your access"
       message="Check your connection and try again."
       onRetry={onRetry}
+      onSignOut={onSignOut}
     />
   );
 }
 
-function DeniedState({ suspended = false }) {
+function DeniedState({ suspended = false, onRetry, onSignOut }) {
   return (
     <AccessState
       title="Account access unavailable"
@@ -68,19 +84,22 @@ function DeniedState({ suspended = false }) {
           ? "Your account is suspended. Contact your school administrator for support."
           : "This account cannot open a protected workspace. Contact your school administrator for support."
       }
+      onRetry={onRetry}
+      retryLabel="Check again"
+      onSignOut={onSignOut}
     />
   );
 }
 
 export function DeniedAccessPage() {
-  const { access, state, refresh } = useAccess();
+  const { access, state, refresh, signOut } = useAccess();
 
   if (state === "loading") {
     return <LoadingAccessState />;
   }
 
   if (state === "error") {
-    return <AccessErrorState onRetry={refresh} />;
+    return <AccessErrorState onRetry={refresh} onSignOut={signOut} />;
   }
 
   if (state === "anonymous") {
@@ -102,5 +121,11 @@ export function DeniedAccessPage() {
     return <Navigate to="/account/pending" replace />;
   }
 
-  return <DeniedState suspended={access?.status === "suspended"} />;
+  return (
+    <DeniedState
+      suspended={access?.status === "suspended"}
+      onRetry={refresh}
+      onSignOut={signOut}
+    />
+  );
 }
