@@ -1,0 +1,36 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-08-27-identity-access-foundation.md
+
+Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
+
+## Preflight dependency scan
+
+| Tasks | Producer → consumer / self-consistency | Finding / ruling |
+|---|---|---|
+| 1 | Schema/RPC contracts → Tasks 2, 6, 7 | `get_my_access`, `get_admin_access_summary`, lecturer review, roster add are defined before consumers. Clean. |
+| 1 | Task tests → migration implementation | Conflict: plan specifies source-text assertions, which violate the binding good-test rule because they do not execute behavior. Ruling: replace with `test/sql/identity_access_verification.sql`; run it before migration to observe missing-object failure, then after migration to verify catalogs, privileges, RLS, and unauthorized calls. Cost if wrong: less always-on offline coverage when Docker/Supabase is unavailable, offset by real database verification. |
+| 2 → 3 | `useAccess`, `resolveAccessDestination`, `canAccess` → route guard | Signatures and states align. Clean. |
+| 2 → 4 | `useAccess` → shell/user state | Task 4 consumes the provider contract without redefining it. Clean. |
+| 2 → 5 | destination/refresh → login routing | Task 5 uses Task 2's authoritative access refresh. Clean. |
+| 3 → 4 | role routes → authenticated shell | `/lecturer` and role guard are defined before lecturer home. Clean. |
+| 3 → 6 | admin routes → admin pages | `/admin` and `/admin/people` exist before page implementation. Clean. |
+| 3 → 7 | student routes → activation/home | `/student` is reserved before implementation. Clean. |
+| 4 → 6 | `AppShell`/`StatCard` → admin UI | Shared visual primitives are ready before admin pages. Clean. |
+| 5 → 6 | approval-aware auth → admin approval | Lecturer pending flow matches approval operation. Clean. |
+| 1 → 7 | roster schema → student activation | Conflict: plan directs Task 7 to extend Task 1's already-applied migration. Ruling: Task 7 creates a new CLI-generated `student_account_activation` migration containing `activate_student_account(text)` and its grants/tests. Cost if wrong: one additional migration file, which is the desired immutable migration history. |
+| 6 → 7 | `AdminPeople` → roster management | Task 7 extends the existing page/component boundary. Clean. |
+| 1 | Internal task consistency | Bootstrap, role/status, audit, RLS, and summary RPC outputs match stated tests/consumers after the SQL-test ruling. |
+| 2 | Internal task consistency | Pure decisions precede provider implementation; provider tests use dependency injection. Clean. |
+| 3 | Internal task consistency | Guard tests cover every declared state and redirects. Clean. |
+| 4 | Internal task consistency | Shell tests cover accessibility/responsiveness and lecturer data states. Clean. |
+| 5 | Internal task consistency | Tests exercise destination changes and approval copy before implementation. Clean. |
+| 6 | Internal task consistency | UI components have separated presentation/network ownership; summary RPC is already in Task 1. Clean. |
+| 7 | Internal task consistency | Activation derives verified contact server-side. Apply new-migration ruling above. |
+| 8 | Internal task consistency | Verification commands and manual role matrix match global constraints. Clean. |
+
+## Task 1 — identity/access schema
+
+- Status: implementation complete; database execution blocked by unavailable PostgreSQL/Supabase runtime.
+- Added `supabase/migrations/20260827133243_identity_access_foundation.sql` and executable transactional verification at `test/sql/identity_access_verification.sql`.
+- TDD evidence: verification SQL was authored before migration implementation. Observable database RED/GREEN could not run because no PostgreSQL client/server, container runtime, live database credentials, or usable Supabase CLI connection was available. CLI 2.115.0 package and direct-binary downloads timed out.
+- Offline verification: Node 10/10 pass, Vitest 7/7 pass, ESLint exit 0, Vite build exit 0 with the pre-existing chunk-size warning, `git diff --check` exit 0.
+- Deployment gate: apply to a disposable Supabase database and run the SQL verification with `ON_ERROR_STOP`; do not deploy before it passes.
