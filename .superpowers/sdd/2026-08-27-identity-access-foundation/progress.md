@@ -75,3 +75,13 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 - Boundary mutation RED/GREEN: with the two display-name bounds temporarily removed, the expanded suite passed 20/22 and failed only the one-character and 121-character rows; restoring the database-aligned bounds made it pass 22/22. The added non-array response case also remains denied.
 - GREEN: the focused provider suite passed 22/22, including valid pending, suspended, and rejected rows plus auth-change stale-request protection.
 - Final verification: focused access decisions 7/7, focused provider behavior 22/22, full Node tests 26/26, and full Vitest tests 29/29 passed. ESLint, Vite build, and diff checks exited 0; the pre-existing Vite chunk-size warning remains.
+
+## Task 3 — role/status-aware routing
+
+- Status: implementation complete and locally verified.
+- Added `AccessRoute`, shared loading/error/denied access states, the authenticated pending-lecturer page, and a stable denied-account page. Protected content remains unmounted during unresolved or failed access checks.
+- Replaced every `ProtectedRoute` caller with active-role guards, removed the session-only guard, mounted the application router beneath `AccessProvider`, and added the required admin, lecturer, student, pending, denied, and legacy-compatible routes. `/attendance` remains public; `/classDetails` remains as a guarded transition alias so the existing login flow stays deployable until Task 5.
+- Safe redirects: anonymous protected-route intent preserves only the local pathname; account-state URLs do not become return intent. Active wrong-role users go to their role home, pending lecturers go to review, suspended/rejected/malformed access fails closed, and same-path destinations fall back to denial instead of looping.
+- RED/GREEN: the initial focused component suite failed to resolve the missing `AccessRoute` module. After the minimal implementation it passed 14/14. Self-review then added two same-path redirect regressions; the suite passed 14/16 and failed both with empty rendered trees, then passed 16/16 after destination guards were added.
+- Verification: focused access decisions 7/7; focused route/state components 16/16; full Node 26/26; full Vitest 45/45; combined `pnpm test` passed; ESLint, Vite build, and `git diff --check` exited 0. The existing Vite chunk-size warning remains.
+- Remaining boundaries: administrator and student routes intentionally show protected placeholders until Tasks 6 and 7 supply their pages. Task 5 still owns consuming the preserved login intent and role-aware post-login navigation. Task 1's disposable-database verification remains a pre-deploy gate.
