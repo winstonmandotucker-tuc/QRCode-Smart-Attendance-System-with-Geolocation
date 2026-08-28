@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -99,8 +99,10 @@ describe("AdminPeople", () => {
     expect(await screen.findByText("Aminata Kamara")).toBeTruthy();
     expect(screen.getAllByText("Pending")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Approve Aminata Kamara" })).toBeTruthy();
-    expect(screen.queryByText(/phone/i)).toBeNull();
-    expect(screen.queryByText(/email/i)).toBeNull();
+    const lecturerRow = screen.getByText("Aminata Kamara").closest("[role='listitem']");
+    expect(lecturerRow).toBeTruthy();
+    expect(within(lecturerRow).queryByText(/phone/i)).toBeNull();
+    expect(within(lecturerRow).queryByText(/email/i)).toBeNull();
   });
 
   it("requires confirmation, bounds the note, prevents repeated review, and updates the row", async () => {

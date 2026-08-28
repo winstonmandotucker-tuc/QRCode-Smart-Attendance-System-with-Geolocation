@@ -5,6 +5,8 @@ export const normalizeEmail = (value) => normalizeText(value).toLowerCase();
 export const normalizePhone = (value) =>
   normalizeText(value).replace(/[\s().-]/g, "");
 
+export const normalizeStudentId = (value) => normalizeText(value).toUpperCase();
+
 export const validateLecturerRegistration = ({
   fullName,
   email,
@@ -41,11 +43,54 @@ export const validateLecturerRegistration = ({
 };
 
 export const validateMatricNumber = (value) =>
-  /^[A-Z0-9][A-Z0-9/_-]{2,31}$/.test(normalizeText(value).toUpperCase());
+  /^[A-Z0-9][A-Z0-9/_-]{2,31}$/.test(normalizeStudentId(value));
 
 export const validateStudentName = (value) => {
   const normalized = normalizeText(value);
   return normalized.length >= 2 && normalized.length <= 120;
+};
+
+export const validateStudentRosterEntry = ({
+  studentId,
+  fullName,
+  email,
+  phoneNumber,
+}) => {
+  const errors = {};
+  const normalizedStudentId = normalizeStudentId(studentId ?? "");
+  const normalizedFullName = normalizeText(fullName ?? "");
+  const normalizedEmail = normalizeEmail(email ?? "");
+  const normalizedPhone = normalizePhone(phoneNumber ?? "");
+
+  if (!validateMatricNumber(normalizedStudentId)) {
+    errors.studentId = "Enter a valid student ID (3 to 32 letters, numbers, /, _ or -).";
+  }
+
+  if (!validateStudentName(normalizedFullName)) {
+    errors.fullName = "Enter the student's full name (2 to 120 characters).";
+  }
+
+  if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    errors.email = "Enter a valid school email address.";
+  }
+
+  if (normalizedPhone && !/^\+?[0-9]{7,24}$/.test(normalizedPhone)) {
+    errors.phoneNumber = "Enter a valid school phone number.";
+  }
+
+  if (!normalizedEmail && !normalizedPhone) {
+    errors.contact = "Enter a verified school email or phone number.";
+  }
+
+  return {
+    errors,
+    values: {
+      studentId: normalizedStudentId,
+      fullName: normalizedFullName,
+      email: normalizedEmail,
+      phoneNumber: normalizedPhone,
+    },
+  };
 };
 
 export const friendlyError = (error, fallback = "Something went wrong. Please try again.") => {

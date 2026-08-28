@@ -17,6 +17,8 @@ There is no custom Node server. Security-critical behavior is implemented in the
 
 ## Student experience
 
+The legacy public attendance flow below remains available until its authenticated replacement is delivered. The current identity foundation also includes an authenticated student activation flow: an administrator adds one normalized roster entry with a verified school email or phone, and the signed-in student enters only their student ID at `/student/activate`. The database—not the browser—derives the caller from `auth.uid()`, checks the verified Auth contact against an unlinked pending roster record, and atomically binds the account, activates it, assigns the `student` role, and audits the result. CSV roster import and authenticated QR check-in are deferred.
+
 1. A lecturer signs in, creates a class, selects the venue, and generates a secure QR code.
 2. The student scans the code and opens the mobile attendance page in their browser—no installation or student account is required for this release.
 3. TrackAS validates the session with Supabase, shows the trusted course details, and asks for the student's name and matriculation number.
@@ -54,6 +56,22 @@ Open `http://127.0.0.1:5173`. Register a lecturer; local confirmation mail appea
 
 For a hosted project, link it and apply the migration with `supabase db push`, then use its project URL and publishable key. Never expose a secret/service-role key in any `VITE_` variable.
 
+## Identity access operations
+
+Apply all committed migrations, including `20260828081147_student_account_activation.sql`, with:
+
+```bash
+supabase db push
+```
+
+Bootstrap the first administrator only through a controlled database session as `postgres`; the function is not available to browser roles:
+
+```sql
+select public.bootstrap_first_admin('<existing-auth-user-uuid>', 'Administrator name');
+```
+
+Lecturer self-registration is pending until an active administrator approves it in **People and access**. Administrators add students one at a time with an official student ID and at least one verified school contact. A student must sign in through Supabase Auth and confirm that contact before activation; the activation page never accepts email or phone as a free-form proof. Require administrator MFA before production privileged actions, and keep the Auth confirmation, site URL, redirect allow-list, and password policy configured in Supabase.
+
 ## Checks and production build
 
 ```bash
@@ -63,6 +81,14 @@ pnpm build
 pnpm preview -- --host 127.0.0.1
 pnpm audit --prod
 supabase db advisors
+```
+
+Before deployment, run the transactional database authorization gate against a disposable database after migration application:
+
+```bash
+IDENTITY_TEST_DATABASE_URL='postgresql://...' \
+IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database \
+pnpm test:identity-db
 ```
 
 Production requires HTTPS for browser geolocation. Configure Supabase Auth Site URL/redirect allow-list and SMTP, retain RLS, and reproduce the security headers from `vercel.json` if not deploying on Vercel.

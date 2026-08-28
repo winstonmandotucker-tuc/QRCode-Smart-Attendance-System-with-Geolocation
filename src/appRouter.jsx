@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import AccessRoute from "./component/AccessRoute";
-import AccessState, { DeniedAccessPage } from "./component/AccessState";
+import { DeniedAccessPage } from "./component/AccessState";
 import Attendance from "./page/Attendance";
 import AdminDashboard from "./page/AdminDashboard";
 import AdminPeople from "./page/AdminPeople";
@@ -11,6 +11,8 @@ import PendingApproval from "./page/PendingApproval";
 import PreviousClass from "./page/PreviousClass";
 import LecturerDashboard from "./page/LecturerDashboard";
 import RegisterLecturer from "./page/RegisterLecturer";
+import StudentActivate from "./page/StudentActivate";
+import StudentHome from "./page/StudentHome";
 
 export const appRoutes = [
   {
@@ -86,12 +88,13 @@ export const appRoutes = [
     path: "/student",
     element: (
       <AccessRoute roles={["student"]}>
-        <AccessState
-          title="Student workspace"
-          message="This protected workspace is reserved for the next delivery step."
-        />
+        <StudentHome />
       </AccessRoute>
     ),
+  },
+  {
+    path: "/student/activate",
+    element: <StudentActivate />,
   },
   {
     path: "/account/pending",

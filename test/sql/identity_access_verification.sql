@@ -61,6 +61,7 @@ begin
      or has_function_privilege('anon', 'public.get_admin_access_summary()', 'execute')
      or has_function_privilege('anon', 'public.review_lecturer(uuid,boolean,text)', 'execute')
      or has_function_privilege('anon', 'public.add_student_roster_entry(text,text,text,text)', 'execute')
+     or has_function_privilege('anon', 'public.activate_student_account(text)', 'execute')
      or has_function_privilege(
        'anon',
        'public.create_class_session(text,text,text,double precision,double precision,timestamptz,timestamptz,text,integer)',
@@ -73,7 +74,8 @@ begin
   if not has_function_privilege('authenticated', 'public.get_my_access()', 'execute')
      or not has_function_privilege('authenticated', 'public.get_admin_access_summary()', 'execute')
      or not has_function_privilege('authenticated', 'public.review_lecturer(uuid,boolean,text)', 'execute')
-     or not has_function_privilege('authenticated', 'public.add_student_roster_entry(text,text,text,text)', 'execute') then
+     or not has_function_privilege('authenticated', 'public.add_student_roster_entry(text,text,text,text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.activate_student_account(text)', 'execute') then
     raise exception 'authenticated is missing an explicitly exposed access RPC';
   end if;
 
@@ -314,18 +316,69 @@ begin
 end
 $verification$;
 
-update public.profiles
-set status = 'active'
-where user_id = '10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 
-update public.user_roles
-set role = 'student'
-where user_id = '10000000-0000-4000-8000-000000000003';
+do $verification$
+declare
+  v_access record;
+  v_count bigint;
+begin
+  begin
+    perform public.activate_student_account('NO/MATCH');
+    raise exception 'unmatched student activation unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then null;
+  end;
 
-update public.student_roster
-set user_id = '10000000-0000-4000-8000-000000000003',
-    status = 'active'
-where student_id = 'STU/001';
+  perform public.activate_student_account(' stu/001 ');
+
+  select * into strict v_access from public.get_my_access();
+  if v_access.user_id <> '10000000-0000-4000-8000-000000000003'::uuid
+     or v_access.role <> 'student'::public.app_role
+     or v_access.status <> 'active'::public.account_status then
+    raise exception 'student activation returned incorrect access: %', row_to_json(v_access);
+  end if;
+
+  select count(*) into v_count
+  from public.student_roster
+  where student_id = 'STU/001'
+    and user_id = '10000000-0000-4000-8000-000000000003'::uuid
+    and status = 'active'::public.account_status;
+  if v_count <> 1 then
+    raise exception 'student activation did not bind exactly one active roster row';
+  end if;
+
+  select count(*) into v_count
+  from public.audit_events
+  where actor_user_id = '10000000-0000-4000-8000-000000000003'::uuid
+    and action = 'activate_student_account'
+    and summary ? 'roster_id'
+    and not (summary ? 'email')
+    and not (summary ? 'phone')
+    and not (summary ? 'verification_token');
+  if v_count <> 1 then
+    raise exception 'student activation audit is missing or records contact/token material';
+  end if;
+
+  begin
+    perform public.activate_student_account('STU/001');
+    raise exception 'replayed student activation unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then null;
+  end;
+
+  select count(*) into v_count
+  from public.audit_events
+  where actor_user_id = '10000000-0000-4000-8000-000000000003'::uuid
+    and action = 'activate_student_account';
+  if v_count <> 1 then
+    raise exception 'failed student activation retry changed audit count to %', v_count;
+  end if;
+end
+$verification$;
+
+reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
@@ -521,6 +574,13 @@ begin
       null
     );
     raise exception 'anonymous add_student_roster_entry() unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.activate_student_account('STU/001');
+    raise exception 'anonymous activate_student_account() unexpectedly succeeded';
   exception
     when insufficient_privilege then null;
   end;

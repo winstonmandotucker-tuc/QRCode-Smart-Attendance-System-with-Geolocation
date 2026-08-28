@@ -18,21 +18,33 @@ function reviewHardeningSql() {
   return readFileSync(`supabase/migrations/${hardeningMigration}`, "utf8");
 }
 
-function functionBody(functionName) {
+function studentActivationSql() {
+  const activationMigration = readdirSync("supabase/migrations").find((name) =>
+    name.endsWith("_student_account_activation.sql"),
+  );
+  assert.ok(activationMigration, "student activation migration is missing");
+  return readFileSync(`supabase/migrations/${activationMigration}`, "utf8");
+}
+
+function functionBodyFrom(sqlText, functionName) {
   const declarationPattern = new RegExp(
     `create(?: or replace)? function public\\.${functionName}\\s*\\(`,
     "i",
   );
-  const declaration = declarationPattern.exec(sql);
+  const declaration = declarationPattern.exec(sqlText);
   assert.ok(declaration, `public.${functionName}() is not defined by the migration`);
 
-  const bodyStart = sql.indexOf("as $$", declaration.index);
+  const bodyStart = sqlText.indexOf("as $$", declaration.index);
   assert.notEqual(bodyStart, -1, `public.${functionName}() has no SQL body`);
 
-  const bodyEnd = sql.indexOf("$$;", bodyStart + 5);
+  const bodyEnd = sqlText.indexOf("$$;", bodyStart + 5);
   assert.notEqual(bodyEnd, -1, `public.${functionName}() body is not terminated`);
 
-  return sql.slice(bodyStart + 5, bodyEnd);
+  return sqlText.slice(bodyStart + 5, bodyEnd);
+}
+
+function functionBody(functionName) {
+  return functionBodyFrom(sql, functionName);
 }
 
 test("identity migration protects every new authorization table with RLS", () => {
@@ -135,4 +147,45 @@ test("later migration makes lecturer review pending-only and replay-safe", () =>
   assert.ok(audit && update.index < audit.index, "review audit must follow the successful conditional update");
   assert.match(hardeningSql, /revoke all on function public\.review_lecturer\(uuid,\s*boolean,\s*text\) from public, anon, authenticated/i);
   assert.match(hardeningSql, /grant execute on function public\.review_lecturer\(uuid,\s*boolean,\s*text\) to authenticated/i);
+});
+
+test("student activation is authenticated-only, roster-backed, and replay-safe", () => {
+  const activationSql = studentActivationSql();
+  const body = functionBodyFrom(activationSql, "activate_student_account");
+  const normalize = /upper\(trim\(coalesce\(p_student_id,\s*''\)\)\)/i.exec(body);
+  const caller = /auth\.uid\(\)/i.exec(body);
+  const rosterLock = /from public\.student_roster[\s\S]*for update/i.exec(body);
+  const linkedGuard = /user_id is null/i.exec(body);
+  const role = /(?:insert into|update) public\.user_roles/i.exec(body);
+  const audit = /insert into public\.audit_events/i.exec(body);
+
+  assert.match(activationSql, /create or replace function public\.activate_student_account\(\s*p_student_id text\s*\)/i);
+  assert.match(activationSql, /security definer\s+set search_path\s*=\s*''/i);
+  assert.match(activationSql, /revoke all on function public\.activate_student_account\(text\) from public, anon, authenticated/i);
+  assert.match(activationSql, /grant execute on function public\.activate_student_account\(text\) to authenticated/i);
+  assert.ok(normalize, "activation must normalize the supplied student identifier");
+  assert.ok(caller, "activation must derive the authenticated caller from auth.uid()");
+  assert.ok(rosterLock, "activation must lock the matched roster row for concurrent requests");
+  assert.ok(linkedGuard, "activation must reject roster rows already linked to another user");
+  assert.ok(role && audit && role.index < audit.index, "activation must assign the student role before auditing success");
+  assert.match(body, /email_confirmed_at is not null/i);
+  assert.match(body, /phone_confirmed_at is not null/i);
+  assert.match(body, /r\.email\s*=\s*lower\(u\.email\)/i);
+  assert.match(body, /r\.phone_number\s*=\s*private\.normalize_phone\(u\.phone\)/i);
+  assert.match(body, /p\.status\s*=\s*'pending'::public\.account_status/i);
+  assert.match(body, /'student'::public\.app_role/i);
+  assert.match(body, /'activate_student_account'/i);
+  assert.doesNotMatch(body, /raw_(?:user|app)_meta_data/i);
+  assert.doesNotMatch(body, /verification_token/i);
+});
+
+test("roster entry validates canonical identifiers and contacts inside its definer", () => {
+  const body = functionBodyFrom(studentActivationSql(), "add_student_roster_entry");
+
+  assert.match(body, /v_student_id\s*!~\s*'\^\[A-Z0-9\]\[A-Z0-9\/_-\]\{2,31\}\$'/i);
+  assert.match(body, /char_length\(v_full_name\)\s*<\s*2/i);
+  assert.match(body, /char_length\(v_full_name\)\s*>\s*120/i);
+  assert.match(body, /v_email\s*!~\s*'\^\[\^\\s@\]\+@\[\^\\s@\]\+\\\.\[\^\\s@\]\+\$'/i);
+  assert.match(body, /v_phone_number\s*!~\s*'\^\\\+\?\[0-9\]\{7,24\}\$'/i);
+  assert.match(body, /v_email is null and v_phone_number is null/i);
 });

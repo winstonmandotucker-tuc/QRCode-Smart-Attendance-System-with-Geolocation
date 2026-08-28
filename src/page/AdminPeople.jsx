@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import DecisionDialog from "../component/DecisionDialog";
 import AppShell from "../component/AppShell";
 import PeopleTable from "../component/PeopleTable";
+import RosterEntryForm from "../component/RosterEntryForm";
 import { supabase } from "../utils/supabaseClient";
 
 /* eslint-disable react/prop-types */
@@ -84,6 +85,16 @@ export default function AdminPeople({ client = supabase }) {
     queueMicrotask(() => listHeadingRef.current?.focus());
   };
 
+  const addRosterEntry = async (entry) => {
+    let result;
+    try {
+      result = await client.rpc("add_student_roster_entry", entry);
+    } catch {
+      return false;
+    }
+    return !result?.error && Number.isInteger(result.data);
+  };
+
   return (
     <AppShell role="admin" navigation={adminNavigation}>
       <section className="edu-dashboard" aria-labelledby="admin-people-title">
@@ -104,6 +115,7 @@ export default function AdminPeople({ client = supabase }) {
         )}
         {state === "ready" && <PeopleTable filter={filter} headingRef={listHeadingRef} onFilterChange={setFilter} onReview={openDecision} people={people} />}
         {decisionError && <div className="edu-decision-error" role="alert">Unable to record this decision. No access change was made. Try again.</div>}
+        <RosterEntryForm onSubmit={addRosterEntry} />
       </section>
       {decision && <DecisionDialog approved={decision.approved} busy={submitting} onCancel={closeDecision} onConfirm={submitDecision} person={decision.person} />}
     </AppShell>
