@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import AccessRoute from "./component/AccessRoute";
 import AccessState, { DeniedAccessPage } from "./component/AccessState";
 import Attendance from "./page/Attendance";
+import AdminDashboard from "./page/AdminDashboard";
+import AdminPeople from "./page/AdminPeople";
 import ClassSchedule from "./page/ClassSchedule";
 import LandingPage from "./page/LandingPage";
 import LoginLecturer from "./page/LoginLecturer";
@@ -60,10 +62,7 @@ export const appRoutes = [
     path: "/admin",
     element: (
       <AccessRoute roles={["admin"]}>
-        <AccessState
-          title="Administrator workspace"
-          message="This protected workspace is reserved for the next delivery step."
-        />
+        <AdminDashboard />
       </AccessRoute>
     ),
   },
@@ -71,10 +70,7 @@ export const appRoutes = [
     path: "/admin/people",
     element: (
       <AccessRoute roles={["admin"]}>
-        <AccessState
-          title="People and access"
-          message="This protected workspace is reserved for the next delivery step."
-        />
+        <AdminPeople />
       </AccessRoute>
     ),
   },

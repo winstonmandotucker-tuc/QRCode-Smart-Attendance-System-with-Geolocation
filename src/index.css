@@ -73,6 +73,30 @@ body {
 .edu-class-row__meta { display: grid; min-width: 110px; justify-items: end; gap: 8px; color: var(--edu-muted); font-size: .9rem; }
 .edu-status { display: inline-flex; padding: 5px 8px; border-radius: 999px; background: #eef1f6; color: var(--edu-muted); font-size: .78rem; font-weight: 750; }
 .edu-status--active { background: #e7f7ef; color: var(--edu-green); }
+.edu-status--pending { background: #fff4d8; color: var(--edu-amber); }
+.edu-status--rejected, .edu-status--suspended { background: #fff0f0; color: var(--edu-red); }
+.edu-people { margin-top: 34px; padding: 24px; border: 1px solid var(--edu-border); border-radius: 14px; background: var(--edu-surface); }
+.edu-people__heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.edu-people__heading h2, .edu-person-row h3 { margin: 0; color: var(--edu-navy); }
+.edu-people__filter { display: grid; gap: 5px; color: var(--edu-muted); font-size: .85rem; font-weight: 700; }
+.edu-people__filter select { min-height: 44px; border: 1px solid var(--edu-border); border-radius: 8px; padding: 7px 10px; background: var(--edu-surface); color: var(--edu-text); font: inherit; }
+.edu-people__rows { border-top: 1px solid var(--edu-border); }
+.edu-person-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--edu-border); }
+.edu-person-row p { margin: 5px 0 0; color: var(--edu-muted); }
+.edu-person-row__actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.edu-person-row__actions .edu-primary-action, .edu-person-row__actions .edu-secondary-action { padding: 9px 12px; }
+.edu-dialog-backdrop { position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(23, 35, 65, .56); }
+.edu-dialog { width: min(100%, 540px); padding: 28px; border: 1px solid var(--edu-border); border-radius: 14px; background: var(--edu-surface); box-shadow: 0 20px 60px rgba(23, 35, 65, .3); }
+.edu-dialog h2 { margin: 0; color: var(--edu-navy); }
+.edu-dialog form > p:not(.edu-eyebrow) { color: var(--edu-muted); line-height: 1.5; }
+.edu-dialog__field { display: grid; gap: 7px; margin-top: 20px; color: var(--edu-text); font-weight: 700; }
+.edu-dialog__field textarea { min-height: 112px; resize: vertical; padding: 10px; border: 1px solid var(--edu-border); border-radius: 8px; color: var(--edu-text); font: inherit; }
+.edu-dialog__field span { color: var(--edu-muted); font-size: .82rem; font-weight: 500; text-align: right; }
+.edu-dialog__actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin-top: 24px; }
+.edu-danger-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--edu-red); border-radius: 8px; background: var(--edu-red); color: #fff; cursor: pointer; font: inherit; font-weight: 750; }
+.edu-primary-action:disabled, .edu-secondary-action:disabled, .edu-danger-action:disabled { cursor: wait; opacity: .68; }
+.edu-decision-error { width: min(100%, 1180px); margin: 18px auto 0; padding: 14px 16px; border: 1px solid #e5aaaa; border-radius: 9px; background: #fff2f1; color: var(--edu-red); }
+.edu-dashboard__state--skeleton { min-height: 116px; background: linear-gradient(90deg, var(--edu-surface), var(--edu-subtle), var(--edu-surface)); }
 .edu-shell a:focus-visible, .edu-shell button:focus-visible { outline: 3px solid var(--edu-focus); outline-offset: 3px; }
 
 .edu-auth-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 46%); background: var(--edu-page); }
@@ -116,6 +140,14 @@ body {
     .edu-stat-grid { grid-template-columns: 1fr; }
     .edu-class-list { padding: 20px 16px; }
     .edu-class-row__meta { justify-items: start; }
+    .edu-people { padding: 20px 16px; }
+    .edu-people__heading { align-items: stretch; flex-direction: column; }
+    .edu-people__filter select { width: 100%; }
+    .edu-person-row { grid-template-columns: 1fr; align-items: start; gap: 10px; }
+    .edu-person-row__actions { justify-content: start; width: 100%; }
+    .edu-person-row__actions .edu-primary-action, .edu-person-row__actions .edu-secondary-action { flex: 1 1 140px; }
+    .edu-dialog { padding: 22px 18px; }
+    .edu-dialog__actions > * { flex: 1 1 150px; }
     .edu-auth-page { display: block; background: var(--edu-surface); }
     .edu-auth-panel { min-height: 100vh; padding: 30px 20px; }
     .edu-auth-artwork { display: none; }
