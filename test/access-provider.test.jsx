@@ -296,6 +296,38 @@ describe("AccessProvider", () => {
     expect(fake.rpc).toHaveBeenCalledTimes(2);
   });
 
+  it("returns the freshly verified access row from refresh", async () => {
+    const refreshedAccess = { ...activeAccess, role: "lecturer" };
+    const fake = createClient({
+      rpc: vi
+        .fn()
+        .mockResolvedValueOnce({ data: [activeAccess], error: null })
+        .mockResolvedValueOnce({ data: [refreshedAccess], error: null }),
+    });
+    let refreshAccess;
+
+    function RefreshCapture() {
+      refreshAccess = useAccess().refresh;
+      return <AccessProbe />;
+    }
+
+    render(
+      <AccessProvider client={fake.client}>
+        <RefreshCapture />
+      </AccessProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("state").textContent).toBe("ready"),
+    );
+
+    let result;
+    await act(async () => {
+      result = await refreshAccess();
+    });
+
+    expect(result).toEqual(refreshedAccess);
+  });
+
   it("clears local access even when network sign-out fails", async () => {
     const fake = createClient({
       signOut: vi.fn().mockResolvedValue({

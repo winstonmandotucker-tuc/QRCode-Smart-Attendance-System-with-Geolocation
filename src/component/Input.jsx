@@ -11,6 +11,9 @@ const Input = ({
   required,
   autoComplete,
   maxLength,
+  minLength,
+  ariaDescribedBy,
+  ariaInvalid,
 }) => {
   return (
     <div className="form-control">
@@ -30,6 +33,9 @@ const Input = ({
         required={required}
         autoComplete={autoComplete}
         maxLength={maxLength}
+        minLength={minLength}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
         placeholder={placeholder}
         className="input bg-white w-[100%] text-black border-black border-[1px] focus:border-black rounded-[0.375rem] pr-12"
       />

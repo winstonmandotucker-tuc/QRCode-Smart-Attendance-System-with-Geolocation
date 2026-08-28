@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { friendlyError, normalizeText, validateMatricNumber, validateStudentName } from "../src/utils/validation.js";
+import {
+  friendlyError,
+  normalizeEmail,
+  normalizePhone,
+  normalizeText,
+  validateLecturerRegistration,
+  validateMatricNumber,
+  validateStudentName,
+} from "../src/utils/validation.js";
 
 test("normalizes whitespace without changing case", () => {
   assert.equal(normalizeText("  Ada   Lovelace  "), "Ada Lovelace");
@@ -27,4 +35,32 @@ test("does not expose unexpected backend error details", () => {
     friendlyError(new Error("attendance window is closed")),
     "attendance window is closed"
   );
+});
+
+test("normalizes lecturer registration contact details before validation", () => {
+  assert.equal(normalizeEmail("  ADA@EXAMPLE.EDU "), "ada@example.edu");
+  assert.equal(normalizePhone(" +232 76 000 000 "), "+23276000000");
+  assert.deepEqual(
+    validateLecturerRegistration({
+      fullName: "  Ada   Lovelace ",
+      email: " ADA@EXAMPLE.EDU ",
+      phoneNumber: " +232 76 000 000 ",
+      password: "a secure pass",
+      confirmPassword: "a secure pass",
+    }),
+    {},
+  );
+});
+
+test("rejects a short password and a mismatched lecturer registration password", () => {
+  const errors = validateLecturerRegistration({
+    fullName: "Ada Lovelace",
+    email: "ada@example.edu",
+    phoneNumber: "+23276000000",
+    password: "short",
+    confirmPassword: "different",
+  });
+
+  assert.match(errors.password, /12 characters/i);
+  assert.match(errors.confirmPassword, /do not match/i);
 });

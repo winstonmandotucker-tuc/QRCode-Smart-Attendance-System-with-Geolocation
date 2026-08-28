@@ -62,7 +62,7 @@ export default function AccessProvider({ children, client = supabase }) {
       }
 
       if (!mountedRef.current || requestId !== requestIdRef.current) {
-        return;
+        return null;
       }
 
       if (userResult.error) {
@@ -72,7 +72,7 @@ export default function AccessProvider({ children, client = supabase }) {
           state: "error",
           error: userResult.error,
         });
-        return;
+        return null;
       }
 
       const user = userResult.data?.user ?? null;
@@ -83,7 +83,7 @@ export default function AccessProvider({ children, client = supabase }) {
           state: "anonymous",
           error: null,
         });
-        return;
+        return null;
       }
 
       let accessResult;
@@ -94,7 +94,7 @@ export default function AccessProvider({ children, client = supabase }) {
       }
 
       if (!mountedRef.current || requestId !== requestIdRef.current) {
-        return;
+        return null;
       }
 
       if (accessResult.error) {
@@ -104,7 +104,7 @@ export default function AccessProvider({ children, client = supabase }) {
           state: "error",
           error: accessResult.error,
         });
-        return;
+        return null;
       }
 
       const access = validAccessRow(accessResult.data, user.id);
@@ -114,6 +114,7 @@ export default function AccessProvider({ children, client = supabase }) {
         state: access ? "ready" : "denied",
         error: null,
       });
+      return access;
     },
     [client],
   );

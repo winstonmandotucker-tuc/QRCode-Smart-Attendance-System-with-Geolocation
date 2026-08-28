@@ -1,4 +1,4 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { resolveAccessDestination } from "../auth/access";
 import { useAccess } from "../auth/useAccess";
 import AccessState, {
@@ -8,6 +8,16 @@ import AccessState, {
 
 export default function PendingApproval() {
   const { access, state, refresh, signOut } = useAccess();
+  const location = useLocation();
+
+  if (location.state?.registrationSubmitted === true) {
+    return (
+      <AccessState
+        title="Registration submitted"
+        message="Confirm your email if your school requires it. Your lecturer account also needs administrator review before you can use teaching tools."
+      />
+    );
+  }
 
   if (state === "loading") {
     return <LoadingAccessState />;

@@ -12,6 +12,17 @@ const ROLE_DESTINATIONS = Object.freeze({
   student: "/student",
 });
 
+const ROLE_RETURN_PATHS = Object.freeze({
+  admin: Object.freeze(["/admin", "/admin/people"]),
+  lecturer: Object.freeze([
+    "/lecturer",
+    "/classDetails",
+    "/classSchedule",
+    "/previousClass",
+  ]),
+  student: Object.freeze(["/student"]),
+});
+
 export function resolveAccessDestination(access) {
   if (access === null) {
     return "/loginLecturer";
@@ -39,4 +50,28 @@ export function canAccess({ access, roles }) {
     Array.isArray(roles) &&
     roles.includes(access.role)
   );
+}
+
+function isAllowedPathForRole(pathname, role) {
+  return ROLE_RETURN_PATHS[role]?.includes(pathname);
+}
+
+export function resolvePostLoginDestination(access, returnIntent) {
+  const fallback = resolveAccessDestination(access);
+
+  if (access?.status !== "active" || !ACCESS_ROLES.includes(access?.role)) {
+    return fallback;
+  }
+
+  if (
+    typeof returnIntent !== "string" ||
+    !returnIntent.startsWith("/") ||
+    returnIntent.startsWith("//") ||
+    returnIntent.includes("\\") ||
+    !isAllowedPathForRole(returnIntent.split(/[?#]/, 1)[0], access.role)
+  ) {
+    return fallback;
+  }
+
+  return returnIntent;
 }
