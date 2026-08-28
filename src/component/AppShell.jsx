@@ -34,13 +34,6 @@ export default function AppShell({ role, navigation, children }) {
   const roleLabel = `${role.slice(0, 1).toUpperCase()}${role.slice(1)}`;
   const roleHome = `/${role}`;
 
-  const toggleDrawerFromKeyboard = (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      setDrawerOpen((open) => !open);
-    }
-  };
-
   const handleSignOut = async () => {
     setUserMenuOpen(false);
     await signOut();
@@ -67,7 +60,6 @@ export default function AppShell({ role, navigation, children }) {
           aria-label="Open navigation"
           aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen((open) => !open)}
-          onKeyDown={toggleDrawerFromKeyboard}
         >
           Menu
         </button>

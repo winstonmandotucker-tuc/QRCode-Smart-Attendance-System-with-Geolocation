@@ -97,8 +97,8 @@ Baseline: 10 Node tests and 7 Vitest tests pass in isolated worktree.
 
 ## Task 4 — Clear Academic shell and lecturer home
 
-- Status: implementation written; required runtime verification is blocked in this worktree.
+- Status: implementation complete; specification follow-up fixes locally verified.
 - Added `AppShell`, `StatCard`, and `LecturerDashboard`, with skip navigation, one main landmark, role-specific navigation, current-page semantics, keyboard mobile drawer, provider-backed sign-out, responsive Clear Academic tokens, and reduced-motion/focus/44px target rules.
 - `/lecturer` now provides loading, empty, error/retry, and populated RLS-backed class states. Its `classes` query contains no client-side owner identifier; PostgreSQL RLS remains responsible for scope. `/classDetails` redirects through its lecturer guard to `/lecturer`.
-- TDD: `test/app-shell.test.jsx` and the legacy redirect integration assertion were added before production code. The first focused test run could not reach collection because `node` is unavailable on `PATH`; follow-up full test, lint, and build commands failed for the same environmental reason.
-- Static checks: `git diff --check` passed, and the source scan found no JavaScript imports from `public` or root public assets. Restore the Node runtime and run Task 4's focused/full test, lint, and build commands before release.
+- Review follow-up: removed a duplicate empty-state action, excluded ended classes from “Today and upcoming,” and removed a redundant key handler so the native menu button cannot double-toggle on Enter/Space. Added regression coverage for past/upcoming filtering.
+- Verification with the bundled Node runtime: focused shell 8/8; full Node 26/26; full Vitest 71/71; ESLint and Vite build passed; `git diff --check` passed. The existing bundle-size warning remains.

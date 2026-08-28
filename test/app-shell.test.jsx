@@ -77,7 +77,7 @@ describe("AppShell", () => {
 
     const menuButton = screen.getByRole("button", { name: "Open navigation" });
     menuButton.focus();
-    fireEvent.keyDown(menuButton, { key: "Enter" });
+    fireEvent.click(menuButton);
 
     expect(screen.getByRole("dialog", { name: "Navigation" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Schedule class" })[0]).toBeTruthy();
@@ -166,5 +166,40 @@ describe("LecturerDashboard", () => {
     expect(await screen.findByText("Software Engineering")).toBeTruthy();
     expect(screen.getByText("Active now")).toBeTruthy();
     expect(screen.getByText("18 attendees")).toBeTruthy();
+  });
+
+  it("keeps ended classes out of today and upcoming", async () => {
+    const client = createClient({
+      data: [
+        {
+          course_id: "past-class",
+          course_code: "CSC 210",
+          course_title: "Past Algorithms Class",
+          location_name: "Lab 1",
+          starts_at: "2026-08-27T08:00:00.000Z",
+          ends_at: "2026-08-27T10:00:00.000Z",
+          attendance: [{ count: 20 }],
+        },
+        {
+          course_id: "future-class",
+          course_code: "CSC 410",
+          course_title: "Upcoming Security Class",
+          location_name: "Lab 3",
+          starts_at: "2026-08-29T10:00:00.000Z",
+          ends_at: "2026-08-29T12:00:00.000Z",
+          attendance: [{ count: 0 }],
+        },
+      ],
+      error: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <LecturerDashboard client={client} now={new Date("2026-08-28T10:30:00.000Z")} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Upcoming Security Class")).toBeTruthy();
+    expect(screen.queryByText("Past Algorithms Class")).toBeNull();
   });
 });

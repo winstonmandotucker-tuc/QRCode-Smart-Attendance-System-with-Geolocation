@@ -16,13 +16,15 @@ The required RED/GREEN executions could not be observed in this worktree: the fi
 
 ## Verification
 
-- Attempted `pnpm vitest run test/app-shell.test.jsx`: blocked by missing `node` executable.
-- Attempted `pnpm test`: blocked by missing `node` executable.
-- Attempted `pnpm lint`: blocked by missing `node` executable.
-- Attempted `pnpm build`: blocked by missing `node` executable.
+The controller restored the bundled Node runtime on `PATH` and reran the complete gate. The initial focused run exposed two identical empty-state actions; the duplicate was removed and the asynchronous retry assertion was made deterministic. Specification review then found that ended classes were listed as upcoming and that a redundant keyboard handler could double-toggle the native menu button. Regression coverage was added, ended classes are now excluded from the upcoming list, and the native button handles keyboard activation without a custom key handler.
+
+- `pnpm vitest run test/app-shell.test.jsx`: 8/8 passed.
+- `pnpm test`: 26/26 Node tests and 71/71 Vitest tests passed.
+- `pnpm lint`: exit 0.
+- `pnpm build`: exit 0 with the existing bundle-size warning.
 - `git diff --check`: exit 0.
 - Root-asset scan: no JavaScript imports from `public` or root public assets remain.
 
 ## Self-review and remaining gate
 
-Reviewed the Task 4 checklist against the components and routes: semantic shell boundaries, focus-visible styling, 44px interactive targets, reduced-motion handling, responsive drawer/sidebar, provider-backed sign-out, RLS-only dashboard query, safe error wording, and legacy redirect are represented. The project still needs its normal Node runtime restored before the full automated quality gate can establish a passing result. No deploy or push was performed.
+Reviewed the Task 4 checklist against the components and routes: semantic shell boundaries, focus-visible styling, 44px interactive targets, reduced-motion handling, responsive drawer/sidebar, provider-backed sign-out, RLS-only dashboard query, safe error wording, future-only class filtering, and legacy redirect are represented. No deploy or push was performed.

@@ -82,14 +82,15 @@ export default function LecturerDashboard({ client = supabase, now = new Date() 
   }, [loadClasses]);
 
   const overview = useMemo(() => {
-    const today = classes.filter((classItem) => isSameLocalDay(new Date(classItem.starts_at), now));
-    const active = classes.filter((classItem) => {
+    const upcoming = classes.filter((classItem) => new Date(classItem.ends_at) >= now);
+    const today = upcoming.filter((classItem) => isSameLocalDay(new Date(classItem.starts_at), now));
+    const active = upcoming.filter((classItem) => {
       const startsAt = new Date(classItem.starts_at);
       const endsAt = new Date(classItem.ends_at);
       return classItem.is_active !== false && startsAt <= now && endsAt >= now;
     });
-    const attendees = classes.reduce((total, classItem) => total + attendanceCount(classItem), 0);
-    return { today, active, attendees };
+    const attendees = upcoming.reduce((total, classItem) => total + attendanceCount(classItem), 0);
+    return { upcoming, today, active, attendees };
   }, [classes, now]);
 
   return (
@@ -124,7 +125,14 @@ export default function LecturerDashboard({ client = supabase, now = new Date() 
           </div>
         )}
 
-        {state === "ready" && classes.length > 0 && (
+        {state === "ready" && classes.length > 0 && overview.upcoming.length === 0 && (
+          <div className="edu-dashboard__state">
+            <h2>No upcoming classes</h2>
+            <p>Your previous classes remain available in the class history.</p>
+          </div>
+        )}
+
+        {state === "ready" && overview.upcoming.length > 0 && (
           <>
             <div className="edu-stat-grid" aria-label="Class summary">
               <StatCard label="Classes today" value={overview.today.length} detail="Scheduled for today" />
@@ -140,7 +148,7 @@ export default function LecturerDashboard({ client = supabase, now = new Date() 
                 <Link to="/previousClass">View previous classes</Link>
               </div>
               <div>
-                {classes.map((classItem) => <ClassRow key={classItem.course_id} classItem={classItem} now={now} />)}
+                {overview.upcoming.map((classItem) => <ClassRow key={classItem.course_id} classItem={classItem} now={now} />)}
               </div>
             </section>
           </>
