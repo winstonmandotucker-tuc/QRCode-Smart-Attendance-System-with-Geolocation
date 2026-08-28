@@ -138,7 +138,7 @@ describe("LecturerDashboard", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("Unable to load your classes");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(client.from).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(client.from).toHaveBeenCalledTimes(2));
   });
 
   it("renders owned classes with attendance counts and active status", async () => {

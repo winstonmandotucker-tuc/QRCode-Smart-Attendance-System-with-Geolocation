@@ -121,7 +121,6 @@ export default function LecturerDashboard({ client = supabase, now = new Date() 
           <div className="edu-dashboard__state">
             <h2>No classes scheduled yet</h2>
             <p>Schedule your first class to create a time-limited attendance session.</p>
-            <Link className="edu-primary-action" to="/classSchedule">Schedule a class</Link>
           </div>
         )}
 
