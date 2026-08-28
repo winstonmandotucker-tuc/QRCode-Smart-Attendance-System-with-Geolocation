@@ -59,6 +59,7 @@ export default function AppShell({ role, navigation, children }) {
           type="button"
           aria-label="Open navigation"
           aria-expanded={drawerOpen}
+          aria-controls="mobile-navigation"
           onClick={() => setDrawerOpen((open) => !open)}
         >
           Menu
@@ -90,7 +91,11 @@ export default function AppShell({ role, navigation, children }) {
       </header>
 
       {drawerOpen && (
-        <div className="edu-shell__drawer" role="dialog" aria-label="Navigation">
+        <aside
+          className="edu-shell__drawer"
+          id="mobile-navigation"
+          aria-label="Mobile navigation"
+        >
           <div className="edu-shell__drawer-header">
             <span>{roleLabel} navigation</span>
             <button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close navigation">
@@ -98,7 +103,7 @@ export default function AppShell({ role, navigation, children }) {
             </button>
           </div>
           <Navigation navigation={navigation} onNavigate={() => setDrawerOpen(false)} />
-        </div>
+        </aside>
       )}
 
       <main id="main-content" className="edu-shell__main" tabIndex="-1">

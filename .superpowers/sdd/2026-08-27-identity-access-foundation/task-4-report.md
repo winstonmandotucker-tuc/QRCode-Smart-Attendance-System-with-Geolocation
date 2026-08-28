@@ -28,3 +28,5 @@ The controller restored the bundled Node runtime on `PATH` and reran the complet
 ## Self-review and remaining gate
 
 Reviewed the Task 4 checklist against the components and routes: semantic shell boundaries, focus-visible styling, 44px interactive targets, reduced-motion handling, responsive drawer/sidebar, provider-backed sign-out, RLS-only dashboard query, safe error wording, future-only class filtering, and legacy redirect are represented. No deploy or push was performed.
+
+Quality review identified that the mobile disclosure claimed dialog semantics without modal focus behavior and that two legacy back links nested buttons. The drawer is now a labelled non-modal complementary disclosure controlled with `aria-controls`, and both back actions are single styled links. Focused 8/8, Node 26/26, Vitest 71/71, lint, build, and diff checks remained green.

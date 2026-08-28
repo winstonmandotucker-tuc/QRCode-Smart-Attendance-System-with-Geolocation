@@ -79,7 +79,7 @@ describe("AppShell", () => {
     menuButton.focus();
     fireEvent.click(menuButton);
 
-    expect(screen.getByRole("dialog", { name: "Navigation" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Mobile navigation" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Schedule class" })[0]).toBeTruthy();
   });
 
