@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../utils/supabaseClient";
 import Input from "../component/Input";
-import Logo from "/trackAS.png";
-import registerImg from "/registerImg.jpg";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import Footer from "../component/Footer";
@@ -73,7 +71,7 @@ const RegisterLecturer = () => {
           className="px-6 lg:px-[133px] overflow-scroll  h-[100vh]"
         >
           <div className="flex flex-col items-center">
-            <img src={Logo} alt="logo" className="w-32 mt-8" />
+            <img src="/trackAS.png" alt="logo" className="w-32 mt-8" />
             <h2 className="text-[#000D46] font-bold text-2xl mt-1 mb-2">
               Create Account
             </h2>
@@ -142,7 +140,7 @@ const RegisterLecturer = () => {
 
         <div className="max-[100%] hidden md:block">
           <img
-            src={registerImg}
+            src="/registerImg.jpg"
             alt="register hero image"
             className="h-[100vh] w-full object-cover"
           />

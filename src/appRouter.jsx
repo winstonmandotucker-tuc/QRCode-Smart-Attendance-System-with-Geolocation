@@ -1,13 +1,13 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import AccessRoute from "./component/AccessRoute";
 import AccessState, { DeniedAccessPage } from "./component/AccessState";
 import Attendance from "./page/Attendance";
-import ClassDetails from "./page/ClassDetails";
 import ClassSchedule from "./page/ClassSchedule";
 import LandingPage from "./page/LandingPage";
 import LoginLecturer from "./page/LoginLecturer";
 import PendingApproval from "./page/PendingApproval";
 import PreviousClass from "./page/PreviousClass";
+import LecturerDashboard from "./page/LecturerDashboard";
 import RegisterLecturer from "./page/RegisterLecturer";
 
 export const appRoutes = [
@@ -24,7 +24,7 @@ export const appRoutes = [
     path: "/classDetails",
     element: (
       <AccessRoute roles={["lecturer"]}>
-        <ClassDetails />
+        <Navigate to="/lecturer" replace />
       </AccessRoute>
     ),
   },
@@ -82,7 +82,7 @@ export const appRoutes = [
     path: "/lecturer",
     element: (
       <AccessRoute roles={["lecturer"]}>
-        <ClassDetails />
+        <LecturerDashboard />
       </AccessRoute>
     ),
   },

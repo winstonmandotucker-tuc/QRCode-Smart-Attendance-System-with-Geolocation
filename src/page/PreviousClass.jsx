@@ -57,7 +57,7 @@ const PreviousClass = () => {
     <>
       <section className="pb-20 pt-8 px-6 max-w-7xl mx-auto h-[calc(100vh-6rem)]">
         <div className="flex">
-          <Link to="/classDetails">
+          <Link to="/lecturer">
             <button className="btn btn-sm rounded-full bg-blue-500 border-none text-white">
               ← Back
             </button>

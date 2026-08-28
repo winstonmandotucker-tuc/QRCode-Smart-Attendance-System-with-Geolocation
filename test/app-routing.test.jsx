@@ -177,12 +177,7 @@ const protectedRoutes = [
   {
     path: "/lecturer",
     role: "lecturer",
-    marker: "Welcome, Aminata Kamara",
-  },
-  {
-    path: "/classDetails",
-    role: "lecturer",
-    marker: "Welcome, Aminata Kamara",
+    marker: "Your teaching day",
   },
   {
     path: "/classSchedule",
@@ -225,6 +220,15 @@ describe("application role routes", () => {
         deniedView.unmount();
       }
     },
+  );
+});
+
+it("redirects the legacy class-details URL to the lecturer dashboard", async () => {
+  const view = await renderRoute("/classDetails", createClient({ role: "lecturer" }));
+
+  expect(await screen.findByRole("heading", { name: "Your teaching day" })).toBeTruthy();
+  await waitFor(() =>
+    expect(view.router.state.location.pathname).toBe("/lecturer"),
   );
 });
 
@@ -317,9 +321,10 @@ it("signs out the transitional lecturer page through AccessProvider", async () =
   const view = await renderRoute("/lecturer", providerClient, {
     singletonClient,
   });
-  expect(await screen.findByText("Welcome, Aminata Kamara")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Your teaching day" })).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Log Out" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open user menu" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
 
   await waitFor(() =>
     expect(providerClient.auth.signOut).toHaveBeenCalledTimes(1),

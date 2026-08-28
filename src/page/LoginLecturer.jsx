@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../utils/supabaseClient";
-import Logo from "/trackAS.png";
-import loginImg from "/LoginLecturer.jpg";
 import Input from "../component/Input";
 import { Link } from "react-router-dom";
 import Spinner from "../component/Spinner";
@@ -47,7 +45,7 @@ const LoginLecturer = () => {
       <div className="grid md:grid-cols-2">
         <div className="px-6 lg:px-[133px] overflow-scroll h-[100vh] pb-8">
           <div className="flex flex-col mt-5 items-center">
-            <img src={Logo} alt="login logo" className="w-32" />
+            <img src="/trackAS.png" alt="login logo" className="w-32" />
             <h2 className="text-[#000D46] font-bold text-2xl mt-2 mb-6">
               Welcome Back!
             </h2>
@@ -97,7 +95,7 @@ const LoginLecturer = () => {
         {/* Start of  Side Image (only shown on Large screen) */}
         <div>
           <img
-            src={loginImg}
+            src="/LoginLecturer.jpg"
             alt="login screen image"
             className="h-[100vh] hidden md:block w-full object-cover"
           />
