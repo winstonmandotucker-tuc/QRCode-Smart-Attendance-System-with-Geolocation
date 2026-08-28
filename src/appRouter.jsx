@@ -11,6 +11,8 @@ import PendingApproval from "./page/PendingApproval";
 import PreviousClass from "./page/PreviousClass";
 import LecturerDashboard from "./page/LecturerDashboard";
 import RegisterLecturer from "./page/RegisterLecturer";
+import LoginStudent from "./page/LoginStudent";
+import RegisterStudent from "./page/RegisterStudent";
 import StudentActivate from "./page/StudentActivate";
 import StudentHome from "./page/StudentHome";
 
@@ -23,6 +25,14 @@ export const appRoutes = [
   {
     path: "/registerLecturer",
     element: <RegisterLecturer />,
+  },
+  {
+    path: "/student/register",
+    element: <RegisterStudent />,
+  },
+  {
+    path: "/student/login",
+    element: <LoginStudent />,
   },
   {
     path: "/classDetails",

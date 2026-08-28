@@ -22,7 +22,9 @@ const pendingLecturer = {
   user_roles: { role: "lecturer" },
 };
 
-function createClient({ summary, people, review } = {}) {
+const activeLecturer = { ...pendingLecturer, status: "active" };
+
+function createClient({ summary, people, review, suspension } = {}) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
@@ -38,6 +40,9 @@ function createClient({ summary, people, review } = {}) {
       }
       if (name === "review_lecturer") {
         return review ? review(args) : Promise.resolve({ data: null, error: null });
+      }
+      if (name === "set_account_suspension") {
+        return suspension ? suspension(args) : Promise.resolve({ data: "suspended", error: null });
       }
       return Promise.resolve({ data: null, error: new Error("Unexpected RPC") });
     }),
@@ -187,5 +192,22 @@ describe("AdminPeople", () => {
   it("guides administrators when no lecturers are awaiting review", async () => {
     renderPeople(createClient({ people: { data: [], error: null } }));
     expect(await screen.findByText("No lecturers are awaiting review")).toBeTruthy();
+  });
+
+  it("confirms and records an active-to-suspended lifecycle action once", async () => {
+    const suspension = vi.fn().mockResolvedValue({ data: "suspended", error: null });
+    renderPeople(createClient({ people: { data: [activeLecturer], error: null }, suspension }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Suspend Aminata Kamara" }));
+    expect(screen.getByRole("dialog", { name: "Suspend Aminata Kamara" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Decision note/), { target: { value: "Access review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm suspension" }));
+
+    await waitFor(() => expect(suspension).toHaveBeenCalledWith({
+      p_user_id: activeLecturer.user_id,
+      p_suspended: true,
+      p_note: "Access review",
+    }));
+    expect((await screen.findAllByText("Suspended")).length).toBeGreaterThan(1);
   });
 });

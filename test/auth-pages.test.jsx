@@ -91,7 +91,7 @@ describe("lecturer registration", () => {
     expect(supabaseSlot.current.auth.signUp).toHaveBeenCalledWith({
       email: "ada@example.edu",
       password: "a secure pass",
-      options: { data: { full_name: "Ada Lovelace", phone_number: "+23276000000" } },
+      options: { data: { account_intent: "lecturer", full_name: "Ada Lovelace", phone_number: "+23276000000" } },
     });
     expect((await screen.findByTestId("pathname")).textContent).toBe("/account/pending");
   });

@@ -60,7 +60,7 @@ For a hosted project, link it and apply the migration with `supabase db push`, t
 
 ## Identity access operations
 
-Apply all committed migrations, including `20260828081147_student_account_activation.sql`, with:
+Apply all committed migrations, including the forward-only `20260828180000_mfa_admin_lifecycle_student_intent.sql`, with:
 
 ```bash
 supabase db push
@@ -72,7 +72,11 @@ Bootstrap the first administrator only through a controlled database session as 
 select public.bootstrap_first_admin('<existing-auth-user-uuid>', 'Administrator name');
 ```
 
-Lecturer self-registration is pending until an active administrator approves it in **People and access**. Administrators add students one at a time with an official student ID and at least one verified school contact. A student must sign in through Supabase Auth and confirm that contact before activation; the activation page never accepts email or phone as a free-form proof. Require administrator MFA before production privileged actions, and keep the Auth confirmation, site URL, redirect allow-list, and password policy configured in Supabase.
+Lecturer registration at `/registerLecturer` submits the constrained `lecturer` provisioning intent and remains pending until an active administrator approves it in **People and access**. Student registration and sign-in are available at `/student/register` and `/student/login`; a new student is provisioned only as a pending student candidate and must confirm an Auth contact before `/student/activate` can bind the authoritative roster entry. The activation page never accepts email or phone as a free-form proof.
+
+Every administrator read of protected PII and every privileged administrator RPC now requires both an active `admin` database role and an AAL2 Supabase Auth session. Enroll and challenge an administrator MFA factor in Supabase Auth before opening an administrator workspace. An AAL1 or unavailable assurance result fails closed in the browser with an MFA-required screen and sign-out action; database RLS/RPC checks independently deny it. In **People and access**, an AAL2 administrator can suspend or restore a lecturer through a confirmed, audited action; the database permits only `active → suspended` and `suspended → active` transitions.
+
+The new account-intent trigger applies only to future Auth users. It does not infer or backfill roles for existing unclassified accounts. Before enabling the new student journey in production, inventory those accounts and explicitly classify or remove them using a reviewed, deployment-specific procedure; do not use editable Auth metadata as a role source. Keep Auth confirmation, Site URL, redirect allow-list, and password policy configured in Supabase.
 
 ## Checks and production build
 
@@ -97,7 +101,7 @@ Production requires HTTPS for browser geolocation. Configure Supabase Auth Site 
 
 ## Identity/access release gate
 
-The identity and access foundation was locally verified on 2026-08-28 with the bundled Node.js 24.19.0 and pnpm 11.19.0 runtime: 35 Node contract tests and 103 Vitest tests passed; ESLint and the production build exited successfully; `pnpm audit --audit-level=high` found no known vulnerabilities; and both working-tree and branch whitespace checks were clean. The production build emits one non-blocking Vite chunk-size warning (the initial JavaScript chunk is 707.54 kB minified / 210.51 kB gzip); code-splitting is a follow-up performance improvement.
+The identity and access foundation is verified locally with the bundled Node.js 24.19.0 and pnpm 11.19.0 runtime. The Task 8 hardening migration contract, focused UI tests, lint, build, and full test gate must all pass before release; the exact current outcomes are recorded in `SECURITY_AUDIT.md`. The production build retains one non-blocking Vite chunk-size advisory; code-splitting is a follow-up performance improvement.
 
 Before deploying, use a disposable Supabase project—not production—for the live authorization gate:
 
@@ -109,4 +113,4 @@ IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database \
 pnpm test:identity-db
 ```
 
-Then, in clean browser sessions, verify anonymous and wrong-role route denial, pending-lecturer confinement, active lecturer/student/admin role boundaries, immediate suspended-user denial after refresh/session update, administrator lecturer approval and roster addition, and unmatched/matched/replayed student activation. Remove only the specifically created disposable test users and roster rows afterwards. Run `supabase db advisors` in that linked project and resolve advisor errors before release. No test credentials belong in this repository.
+Then, in clean browser sessions, verify anonymous and wrong-role route denial, pending-lecturer confinement, active lecturer/student/admin role boundaries, AAL1 administrator denial and AAL2 administrator access, immediate suspended-user denial after refresh/session update, administrator lecturer approval/suspend/restore and roster addition, and unmatched/matched/replayed student activation. Remove only the specifically created disposable test users and roster rows afterwards. Run `supabase db advisors` in that linked project and resolve advisor errors before release. No test credentials belong in this repository.

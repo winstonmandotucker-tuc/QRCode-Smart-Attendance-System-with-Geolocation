@@ -37,6 +37,10 @@ vi.mock("../src/utils/supabaseClient", () => ({
     auth: {
       getUser: (...args) => clientSlot.current.auth.getUser(...args),
       getSession: (...args) => clientSlot.current.auth.getSession(...args),
+      mfa: {
+        getAuthenticatorAssuranceLevel: (...args) =>
+          clientSlot.current.auth.mfa.getAuthenticatorAssuranceLevel(...args),
+      },
       onAuthStateChange: (...args) =>
         clientSlot.current.auth.onAuthStateChange(...args),
       signOut: (...args) => clientSlot.current.auth.signOut(...args),
@@ -128,6 +132,12 @@ function createClient({ role = null, status = "active", getUser } = {}) {
         data: { session: currentUser ? { user: currentUser } : null },
         error: null,
       }),
+      mfa: {
+        getAuthenticatorAssuranceLevel: vi.fn().mockResolvedValue({
+          data: { currentLevel: role === "admin" ? "aal2" : "aal1" },
+          error: null,
+        }),
+      },
       onAuthStateChange: vi.fn(() => ({
         data: { subscription: { unsubscribe: vi.fn() } },
       })),
@@ -226,10 +236,10 @@ describe("application role routes", () => {
 it("redirects the legacy class-details URL to the lecturer dashboard", async () => {
   const view = await renderRoute("/classDetails", createClient({ role: "lecturer" }));
 
-  expect(await screen.findByRole("heading", { name: "Your teaching day" })).toBeTruthy();
   await waitFor(() =>
     expect(view.router.state.location.pathname).toBe("/lecturer"),
   );
+  expect(await screen.findByRole("heading", { name: "Your teaching day" })).toBeTruthy();
 });
 
 describe("application account and public routes", () => {

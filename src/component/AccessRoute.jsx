@@ -4,12 +4,13 @@ import { useAccess } from "../auth/useAccess";
 import {
   AccessErrorState,
   LoadingAccessState,
+  MfaRequiredState,
 } from "./AccessState";
 
 /* eslint-disable react/prop-types */
 
 export default function AccessRoute({ children, roles }) {
-  const { access, state, refresh } = useAccess();
+  const { access, assurance, state, refresh, signOut } = useAccess();
   const location = useLocation();
 
   if (state === "loading") {
@@ -23,7 +24,7 @@ export default function AccessRoute({ children, roles }) {
   if (state === "anonymous") {
     return (
       <Navigate
-        to="/loginLecturer"
+        to={roles?.includes("student") ? "/student/login" : "/loginLecturer"}
         replace
         state={{ from: location.pathname }}
       />
@@ -35,6 +36,9 @@ export default function AccessRoute({ children, roles }) {
   }
 
   if (canAccess({ access, roles })) {
+    if (access.role === "admin" && assurance !== "aal2") {
+      return <MfaRequiredState onSignOut={signOut} />;
+    }
     return children;
   }
 

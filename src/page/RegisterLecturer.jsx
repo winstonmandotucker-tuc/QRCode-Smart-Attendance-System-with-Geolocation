@@ -66,6 +66,7 @@ export default function RegisterLecturer() {
         password: form.password,
         options: {
           data: {
+            account_intent: "lecturer",
             full_name: normalizeText(form.fullName),
             phone_number: normalizePhone(form.phoneNumber),
           },

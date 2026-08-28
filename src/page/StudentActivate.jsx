@@ -18,7 +18,7 @@ export default function StudentActivate({ client = supabase }) {
 
   if (state === "loading") return <LoadingAccessState />;
   if (state === "error") return <AccessErrorState onRetry={refresh} onSignOut={signOut} />;
-  if (state === "anonymous") return <Navigate replace to="/loginLecturer" />;
+  if (state === "anonymous") return <Navigate replace to="/student/login" />;
   if (state === "ready" && access?.role === "student" && access.status === "active") {
     return <Navigate replace to="/student" />;
   }

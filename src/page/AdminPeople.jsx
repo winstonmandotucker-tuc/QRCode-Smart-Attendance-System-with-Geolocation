@@ -60,7 +60,13 @@ export default function AdminPeople({ client = supabase }) {
   const openDecision = (person, approved, trigger) => {
     triggerRef.current = trigger;
     setDecisionError(false);
-    setDecision({ person, approved });
+    setDecision({ kind: "review", person, approved });
+  };
+
+  const openSuspension = (person, suspended, trigger) => {
+    triggerRef.current = trigger;
+    setDecisionError(false);
+    setDecision({ kind: "suspension", person, suspended });
   };
 
   const submitDecision = async ({ approved, note }) => {
@@ -78,6 +84,28 @@ export default function AdminPeople({ client = supabase }) {
       return;
     }
     const status = approved ? "active" : "rejected";
+    setPeople((current) => current.map((person) => (
+      person.user_id === decision.person.user_id ? { ...person, status } : person
+    )));
+    setDecision(null);
+    queueMicrotask(() => listHeadingRef.current?.focus());
+  };
+
+  const submitSuspension = async ({ note }) => {
+    if (!decision || submitting) return;
+    setSubmitting(true);
+    setDecisionError(false);
+    const { error } = await client.rpc("set_account_suspension", {
+      p_user_id: decision.person.user_id,
+      p_suspended: decision.suspended,
+      p_note: note,
+    });
+    setSubmitting(false);
+    if (error) {
+      setDecisionError(true);
+      return;
+    }
+    const status = decision.suspended ? "suspended" : "active";
     setPeople((current) => current.map((person) => (
       person.user_id === decision.person.user_id ? { ...person, status } : person
     )));
@@ -113,11 +141,20 @@ export default function AdminPeople({ client = supabase }) {
             <button className="edu-secondary-action" onClick={loadPeople} type="button">Try again</button>
           </div>
         )}
-        {state === "ready" && <PeopleTable filter={filter} headingRef={listHeadingRef} onFilterChange={setFilter} onReview={openDecision} people={people} />}
+        {state === "ready" && <PeopleTable filter={filter} headingRef={listHeadingRef} onFilterChange={setFilter} onReview={openDecision} onSuspension={openSuspension} people={people} />}
         {decisionError && <div className="edu-decision-error" role="alert">Unable to record this decision. No access change was made. Try again.</div>}
         <RosterEntryForm onSubmit={addRosterEntry} />
       </section>
-      {decision && <DecisionDialog approved={decision.approved} busy={submitting} onCancel={closeDecision} onConfirm={submitDecision} person={decision.person} />}
+      {decision && <DecisionDialog
+        action={decision.kind === "suspension" ? (decision.suspended ? "Suspend" : "Restore") : undefined}
+        approved={decision.kind === "review" ? decision.approved : decision.suspended === false}
+        busy={submitting}
+        confirmLabel={decision.kind === "suspension" ? (decision.suspended ? "Confirm suspension" : "Confirm restoration") : undefined}
+        message={decision.kind === "suspension" ? (decision.suspended ? "This immediately removes the lecturer from protected workspaces." : "This restores the lecturer’s previously approved access.") : undefined}
+        onCancel={closeDecision}
+        onConfirm={decision.kind === "suspension" ? submitSuspension : submitDecision}
+        person={decision.person}
+      />}
     </AppShell>
   );
 }

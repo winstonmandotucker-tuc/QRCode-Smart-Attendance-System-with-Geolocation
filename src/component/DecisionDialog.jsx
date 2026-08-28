@@ -12,11 +12,12 @@ const FOCUSABLE_CONTROLS = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
-export default function DecisionDialog({ person, approved, busy, onCancel, onConfirm }) {
+export default function DecisionDialog({ person, approved, action: actionOverride, busy, confirmLabel, message, onCancel, onConfirm }) {
   const [note, setNote] = useState("");
   const confirmRef = useRef(null);
   const dialogRef = useRef(null);
-  const action = approved ? "Approve" : "Reject";
+  const action = actionOverride ?? (approved ? "Approve" : "Reject");
+  const fallbackConfirm = `Confirm ${approved ? "approval" : "rejection"}`;
 
   useEffect(() => {
     confirmRef.current?.focus();
@@ -76,9 +77,9 @@ export default function DecisionDialog({ person, approved, busy, onCancel, onCon
           <p className="edu-eyebrow">Lecturer review</p>
           <h2 id="decision-dialog-title">{action} {person.display_name}</h2>
           <p>
-            {approved
+            {message ?? (approved
               ? "This grants the lecturer access to their teaching workspace."
-              : "This keeps the lecturer out of protected workspaces."}
+              : "This keeps the lecturer out of protected workspaces.")}
           </p>
           <label className="edu-dialog__field" htmlFor="decision-note">
             Decision note (optional)
@@ -101,7 +102,7 @@ export default function DecisionDialog({ person, approved, busy, onCancel, onCon
               ref={confirmRef}
               type="submit"
             >
-              {busy ? "Recording decision…" : `Confirm ${approved ? "approval" : "rejection"}`}
+              {busy ? "Recording decision…" : (confirmLabel ?? fallbackConfirm)}
             </button>
           </div>
         </form>

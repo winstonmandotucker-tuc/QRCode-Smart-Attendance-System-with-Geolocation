@@ -75,6 +75,16 @@ export function AccessErrorState({ onRetry, onSignOut }) {
   );
 }
 
+export function MfaRequiredState({ onSignOut }) {
+  return (
+    <AccessState
+      title="Multi-factor authentication required"
+      message="Administrator actions require multi-factor authentication. Complete your school’s MFA enrollment and challenge, then sign in again."
+      onSignOut={onSignOut}
+    />
+  );
+}
+
 function DeniedState({ suspended = false, onRetry, onSignOut }) {
   return (
     <AccessState

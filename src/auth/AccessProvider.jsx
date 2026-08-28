@@ -8,9 +8,19 @@ import { AccessContext } from "./useAccess";
 const INITIAL_ACCESS = {
   user: null,
   access: null,
+  assurance: "aal1",
   state: "loading",
   error: null,
 };
+
+async function loadAssurance(client) {
+  try {
+    const result = await client.auth.mfa?.getAuthenticatorAssuranceLevel?.();
+    return result?.data?.currentLevel === "aal2" ? "aal2" : "aal1";
+  } catch {
+    return "aal1";
+  }
+}
 
 function validAccessRow(data, userId) {
   if (!Array.isArray(data) || data.length !== 1) {
@@ -69,6 +79,7 @@ export default function AccessProvider({ children, client = supabase }) {
         setSnapshot({
           user: null,
           access: null,
+          assurance: "aal1",
           state: "error",
           error: userResult.error,
         });
@@ -80,12 +91,14 @@ export default function AccessProvider({ children, client = supabase }) {
         setSnapshot({
           user: null,
           access: null,
+          assurance: "aal1",
           state: "anonymous",
           error: null,
         });
         return null;
       }
 
+      const assurance = await loadAssurance(client);
       let accessResult;
       try {
         accessResult = await client.rpc("get_my_access");
@@ -101,6 +114,7 @@ export default function AccessProvider({ children, client = supabase }) {
         setSnapshot({
           user,
           access: null,
+          assurance,
           state: "error",
           error: accessResult.error,
         });
@@ -111,6 +125,7 @@ export default function AccessProvider({ children, client = supabase }) {
       setSnapshot({
         user,
         access,
+        assurance,
         state: access ? "ready" : "denied",
         error: null,
       });
@@ -127,6 +142,7 @@ export default function AccessProvider({ children, client = supabase }) {
     setSnapshot({
       user: null,
       access: null,
+      assurance: "aal1",
       state: "anonymous",
       error: null,
     });
@@ -143,6 +159,7 @@ export default function AccessProvider({ children, client = supabase }) {
         setSnapshot({
           user: null,
           access: null,
+          assurance: "aal1",
           state: "anonymous",
           error: null,
         });
@@ -165,6 +182,7 @@ export default function AccessProvider({ children, client = supabase }) {
       setSnapshot({
         user: null,
         access: null,
+        assurance: "aal1",
         state: "loading",
         error: null,
       });

@@ -32,6 +32,10 @@ export function resolveAccessDestination(access) {
     return "/account/denied";
   }
 
+  if (access?.status === "pending" && access?.role === "student") {
+    return "/student/activate";
+  }
+
   if (access?.status === "pending") {
     return "/account/pending";
   }

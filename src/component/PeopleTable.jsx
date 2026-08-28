@@ -6,7 +6,7 @@ function statusLabel(status) {
   return `${status.slice(0, 1).toUpperCase()}${status.slice(1)}`;
 }
 
-export default function PeopleTable({ people, filter, headingRef, onFilterChange, onReview }) {
+export default function PeopleTable({ people, filter, headingRef, onFilterChange, onReview, onSuspension }) {
   const visiblePeople = filter === "all"
     ? people
     : people.filter((person) => person.status === filter);
@@ -47,6 +47,13 @@ export default function PeopleTable({ people, filter, headingRef, onFilterChange
                   </button>
                   <button className="edu-primary-action" onClick={(event) => onReview(person, true, event.currentTarget)} type="button">
                     Approve {person.display_name}
+                  </button>
+                </div>
+              )}
+              {(person.status === "active" || person.status === "suspended") && (
+                <div className="edu-person-row__actions">
+                  <button className={person.status === "active" ? "edu-danger-action" : "edu-primary-action"} onClick={(event) => onSuspension(person, person.status === "active", event.currentTarget)} type="button">
+                    {person.status === "active" ? `Suspend ${person.display_name}` : `Restore ${person.display_name}`}
                   </button>
                 </div>
               )}

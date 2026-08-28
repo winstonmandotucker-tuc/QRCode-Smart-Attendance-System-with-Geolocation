@@ -127,6 +127,7 @@ describe("AccessRoute", () => {
       ...accessHook.current,
       user: { id: activeAdmin.user_id },
       access: activeAdmin,
+      assurance: "aal2",
       state: "ready",
     };
 
