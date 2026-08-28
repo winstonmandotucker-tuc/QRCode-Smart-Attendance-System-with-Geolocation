@@ -26,6 +26,14 @@ function studentActivationSql() {
   return readFileSync(`supabase/migrations/${activationMigration}`, "utf8");
 }
 
+function studentContactHardeningSql() {
+  const hardeningMigration = readdirSync("supabase/migrations").find((name) =>
+    name.endsWith("_harden_student_roster_contact_uniqueness.sql"),
+  );
+  assert.ok(hardeningMigration, "student roster contact hardening migration is missing");
+  return readFileSync(`supabase/migrations/${hardeningMigration}`, "utf8");
+}
+
 function functionBodyFrom(sqlText, functionName) {
   const declarationPattern = new RegExp(
     `create(?: or replace)? function public\\.${functionName}\\s*\\(`,
@@ -188,4 +196,50 @@ test("roster entry validates canonical identifiers and contacts inside its defin
   assert.match(body, /v_email\s*!~\s*'\^\[\^\\s@\]\+@\[\^\\s@\]\+\\\.\[\^\\s@\]\+\$'/i);
   assert.match(body, /v_phone_number\s*!~\s*'\^\\\+\?\[0-9\]\{7,24\}\$'/i);
   assert.match(body, /v_email is null and v_phone_number is null/i);
+});
+
+test("later migration aborts on existing eligible canonical contact duplicates", () => {
+  const hardeningSql = studentContactHardeningSql();
+  const preflight = /do \$contact_preflight\$[\s\S]*?\$contact_preflight\$;/i.exec(hardeningSql);
+  const firstIndex = /create unique index/i.exec(hardeningSql);
+
+  assert.ok(preflight, "contact hardening lacks a preflight block");
+  assert.ok(firstIndex && preflight.index < firstIndex.index, "duplicate preflight must run before index creation");
+  assert.match(preflight[0], /lower\(trim\(email\)\)[\s\S]*group by[\s\S]*having count\(\*\)\s*>\s*1/i);
+  assert.match(preflight[0], /private\.normalize_phone\(phone_number\)[\s\S]*group by[\s\S]*having count\(\*\)\s*>\s*1/i);
+  assert.match(preflight[0], /status\s*=\s*'pending'::public\.account_status/i);
+  assert.match(preflight[0], /user_id is null/i);
+  assert.match(preflight[0], /raise exception[\s\S]*v_duplicate_email_routes[\s\S]*v_duplicate_phone_routes/i);
+  assert.doesNotMatch(preflight[0], /delete from|update public\.student_roster|insert into public\.student_roster/i);
+});
+
+test("later migration enforces canonical uniqueness only for eligible roster contacts", () => {
+  const hardeningSql = studentContactHardeningSql();
+
+  assert.match(studentActivationSql(), /create or replace function private\.normalize_phone\(p_phone text\)[\s\S]*?immutable/i);
+  assert.match(hardeningSql, /create unique index student_roster_eligible_email_unique[\s\S]*on public\.student_roster\s*\(\(lower\(trim\(email\)\)\)\)[\s\S]*where status\s*=\s*'pending'::public\.account_status[\s\S]*and user_id is null[\s\S]*and email is not null/i);
+  assert.match(hardeningSql, /create unique index student_roster_eligible_phone_unique[\s\S]*on public\.student_roster\s*\(\(private\.normalize_phone\(phone_number\)\)\)[\s\S]*where status\s*=\s*'pending'::public\.account_status[\s\S]*and user_id is null[\s\S]*and phone_number is not null/i);
+});
+
+test("later activation requires a uniquely identifying verified contact route", () => {
+  const hardeningSql = studentContactHardeningSql();
+  const body = functionBodyFrom(hardeningSql, "activate_student_account");
+
+  assert.match(body, /lower\(trim\(r\.email\)\)\s*=\s*v_verified_email/i);
+  assert.match(body, /private\.normalize_phone\(r\.phone_number\)\s*=\s*v_verified_phone/i);
+  assert.match(body, /lower\(trim\(e\.email\)\)\s*=\s*v_verified_email[\s\S]*count\(\*\)[\s\S]*=\s*1/i);
+  assert.match(body, /select count\(\*\)[\s\S]*from public\.student_roster p[\s\S]*private\.normalize_phone\(p\.phone_number\)\s*=\s*v_verified_phone[\s\S]*\)\s*=\s*1/i);
+  assert.match(body, /for update of r/i);
+  assert.match(body, /raise exception 'student activation unavailable' using errcode = '22023'/i);
+  assert.doesNotMatch(body, /raw_(?:user|app)_meta_data/i);
+});
+
+test("later roster insertion maps canonical contact collisions to one generic error", () => {
+  const hardeningSql = studentContactHardeningSql();
+  const body = functionBodyFrom(hardeningSql, "add_student_roster_entry");
+
+  assert.match(body, /exception\s+when unique_violation then\s+raise exception 'invalid student roster entry' using errcode = '22023'/i);
+  assert.doesNotMatch(body, /duplicate email|duplicate phone|already exists/i);
+  assert.match(hardeningSql, /revoke all on function public\.add_student_roster_entry\(text, text, text, text\) from public, anon, authenticated/i);
+  assert.match(hardeningSql, /grant execute on function public\.add_student_roster_entry\(text, text, text, text\) to authenticated/i);
 });

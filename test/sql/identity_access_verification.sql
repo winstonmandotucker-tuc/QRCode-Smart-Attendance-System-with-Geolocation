@@ -93,8 +93,10 @@ insert into auth.users (
   aud,
   role,
   email,
+  phone,
   encrypted_password,
   email_confirmed_at,
+  phone_confirmed_at,
   raw_app_meta_data,
   raw_user_meta_data,
   created_at,
@@ -107,7 +109,9 @@ values
     'authenticated',
     'authenticated',
     'admin-verification@example.invalid',
+    '+23270000001',
     '',
+    now(),
     now(),
     '{}'::jsonb,
     '{"full_name":"Verification Admin","phone_number":"+23270000001"}'::jsonb,
@@ -120,7 +124,9 @@ values
     'authenticated',
     'authenticated',
     'lecturer-verification@example.invalid',
+    '+23270000002',
     '',
+    now(),
     now(),
     '{}'::jsonb,
     '{"full_name":"Verification Lecturer","phone_number":"+23270000002"}'::jsonb,
@@ -133,10 +139,27 @@ values
     'authenticated',
     'authenticated',
     'student-verification@example.invalid',
+    '+23270000003',
     '',
+    now(),
     now(),
     '{}'::jsonb,
     '{"full_name":"Verification Student","phone_number":"+23270000003"}'::jsonb,
+    now(),
+    now()
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000',
+    '10000000-0000-4000-8000-000000000004',
+    'authenticated',
+    'authenticated',
+    'ambiguous-student@example.invalid',
+    '+23270000004',
+    '',
+    now(),
+    now(),
+    '{}'::jsonb,
+    '{"full_name":"Ambiguous Student","phone_number":"+23270000004"}'::jsonb,
     now(),
     now()
   );
@@ -266,7 +289,7 @@ begin
     ' stU/001 ',
     ' Verification Student ',
     ' STUDENT@EXAMPLE.INVALID ',
-    null
+    '+232 70 000 003'
   );
   if v_roster_id is null then
     raise exception 'add_student_roster_entry() did not return a roster id';
@@ -278,10 +301,41 @@ begin
     and student_id = 'STU/001'
     and full_name = 'Verification Student'
     and email = 'student@example.invalid'
+    and phone_number = '+23270000003'
     and status = 'pending'::public.account_status;
   if v_count <> 1 then
     raise exception 'student roster entry was not normalized as required';
   end if;
+
+  begin
+    perform public.add_student_roster_entry(
+      'DUP/EMAIL',
+      'Duplicate Email Student',
+      ' student@example.invalid ',
+      '+23270000991'
+    );
+    raise exception 'duplicate canonical roster email unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then
+      if sqlerrm <> 'invalid student roster entry' then
+        raise exception 'duplicate email exposed a non-generic error: %', sqlerrm;
+      end if;
+  end;
+
+  begin
+    perform public.add_student_roster_entry(
+      'DUP/PHONE',
+      'Duplicate Phone Student',
+      'duplicate-phone@example.invalid',
+      '+232 (70) 000-003'
+    );
+    raise exception 'duplicate canonical roster phone unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then
+      if sqlerrm <> 'invalid student roster entry' then
+        raise exception 'duplicate phone exposed a non-generic error: %', sqlerrm;
+      end if;
+  end;
 
   select count(*) into v_count
   from public.audit_events
@@ -301,6 +355,46 @@ end
 $verification$;
 
 reset role;
+
+do $verification$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_indexes
+    where schemaname = 'public'
+      and indexname = 'student_roster_eligible_email_unique'
+  ) or not exists (
+    select 1 from pg_catalog.pg_indexes
+    where schemaname = 'public'
+      and indexname = 'student_roster_eligible_phone_unique'
+  ) then
+    raise exception 'eligible canonical contact unique indexes are missing';
+  end if;
+end
+$verification$;
+
+drop index public.student_roster_eligible_email_unique;
+drop index public.student_roster_eligible_phone_unique;
+
+insert into public.student_roster (student_id, full_name, email, phone_number)
+values
+  (
+    'EMAIL/DUPE',
+    'Duplicate Email Control',
+    'student@example.invalid',
+    '+23270000991'
+  ),
+  (
+    'AMB/001',
+    'Ambiguous Student One',
+    'ambiguous-student@example.invalid',
+    '+23270000004'
+  ),
+  (
+    'AMB/002',
+    'Ambiguous Student Two',
+    'ambiguous-student@example.invalid',
+    '+232 (70) 000-004'
+  );
 
 do $verification$
 begin
@@ -379,6 +473,57 @@ end
 $verification$;
 
 reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
+
+do $verification$
+begin
+  begin
+    perform public.activate_student_account('AMB/001');
+    raise exception 'ambiguous canonical contact activation unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then
+      if sqlerrm <> 'student activation unavailable' then
+        raise exception 'ambiguous activation exposed a non-generic error: %', sqlerrm;
+      end if;
+  end;
+end
+$verification$;
+
+reset role;
+
+do $verification$
+declare
+  v_count bigint;
+begin
+  select count(*) into v_count
+  from public.profiles p
+  join public.user_roles r on r.user_id = p.user_id
+  where p.user_id = '10000000-0000-4000-8000-000000000004'::uuid
+    and p.status = 'pending'::public.account_status
+    and r.role = 'lecturer'::public.app_role;
+  if v_count <> 1 then
+    raise exception 'ambiguous activation changed the caller profile or role';
+  end if;
+
+  select count(*) into v_count
+  from public.student_roster
+  where student_id in ('AMB/001', 'AMB/002')
+    and (user_id is not null or status <> 'pending'::public.account_status);
+  if v_count <> 0 then
+    raise exception 'ambiguous activation changed an eligible roster row';
+  end if;
+
+  select count(*) into v_count
+  from public.audit_events
+  where actor_user_id = '10000000-0000-4000-8000-000000000004'::uuid
+    and action = 'activate_student_account';
+  if v_count <> 0 then
+    raise exception 'ambiguous activation created an audit success event';
+  end if;
+end
+$verification$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);

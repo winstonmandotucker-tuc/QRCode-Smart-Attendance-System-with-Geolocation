@@ -17,7 +17,9 @@ There is no custom Node server. Security-critical behavior is implemented in the
 
 ## Student experience
 
-The legacy public attendance flow below remains available until its authenticated replacement is delivered. The current identity foundation also includes an authenticated student activation flow: an administrator adds one normalized roster entry with a verified school email or phone, and the signed-in student enters only their student ID at `/student/activate`. The database—not the browser—derives the caller from `auth.uid()`, checks the verified Auth contact against an unlinked pending roster record, and atomically binds the account, activates it, assigns the `student` role, and audits the result. CSV roster import and authenticated QR check-in are deferred.
+The legacy public attendance flow below remains available until its authenticated replacement is delivered. The current identity foundation also includes an authenticated student activation flow: an administrator adds one normalized roster entry with a verified school email or phone, and the signed-in student enters only their student ID at `/student/activate`. The database—not the browser—derives the caller from `auth.uid()`, requires at least one uniquely identifying verified contact route among eligible pending roster rows, and atomically binds the account, activates it, assigns the `student` role, and audits the result. CSV roster import and authenticated QR check-in are deferred.
+
+Before applying `20260828153338_harden_student_roster_contact_uniqueness.sql`, operators must resolve any duplicate canonical email or normalized phone routes among pending, unlinked roster rows. The migration aborts before mutation and reports the number of duplicate email and phone groups; it deliberately does not rewrite or choose among ambiguous records. Active and historical rows may retain shared contacts.
 
 1. A lecturer signs in, creates a class, selects the venue, and generates a secure QR code.
 2. The student scans the code and opens the mobile attendance page in their browser—no installation or student account is required for this release.
