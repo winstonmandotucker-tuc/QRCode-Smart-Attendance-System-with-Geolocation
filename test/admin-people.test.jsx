@@ -130,6 +130,46 @@ describe("AdminPeople", () => {
     expect(dialog).toBeTruthy();
   });
 
+  it("loops focus through enabled dialog controls", async () => {
+    renderPeople(createClient({ people: { data: [pendingLecturer], error: null } }));
+    const trigger = await screen.findByRole("button", { name: "Approve Aminata Kamara" });
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Approve Aminata Kamara" });
+    const confirm = screen.getByRole("button", { name: "Confirm approval" });
+    const note = screen.getByLabelText(/Decision note/);
+    expect(document.activeElement).toBe(confirm);
+
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(document.activeElement).toBe(note);
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(confirm);
+  });
+
+  it("closes on Escape only while idle and restores the trigger focus", async () => {
+    let resolveReview;
+    const client = createClient({
+      people: { data: [pendingLecturer], error: null },
+      review: vi.fn(() => new Promise((resolve) => { resolveReview = resolve; })),
+    });
+    renderPeople(client);
+    const trigger = await screen.findByRole("button", { name: "Reject Aminata Kamara" });
+    fireEvent.click(trigger);
+    let dialog = screen.getByRole("dialog", { name: "Reject Aminata Kamara" });
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm rejection" }));
+    dialog = screen.getByRole("dialog", { name: "Reject Aminata Kamara" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Reject Aminata Kamara" })).toBeTruthy();
+    resolveReview({ data: null, error: null });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("confirms a rejection and keeps the pending row when review is rejected by the server", async () => {
     const client = createClient({
       people: { data: [pendingLecturer], error: null },

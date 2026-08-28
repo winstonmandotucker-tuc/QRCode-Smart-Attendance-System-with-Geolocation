@@ -177,6 +177,7 @@ do $verification$
 declare
   v_access record;
   v_count bigint;
+  v_review_audit_count bigint;
   v_status public.account_status;
   v_roster_id bigint;
 begin
@@ -196,10 +197,67 @@ begin
   v_status := public.review_lecturer(
     '10000000-0000-4000-8000-000000000002',
     true,
-    'credentials verified'
+    '  credentials verified  '
   );
   if v_status <> 'active'::public.account_status then
     raise exception 'review_lecturer() returned %, expected active', v_status;
+  end if;
+
+  select count(*) into v_review_audit_count
+  from public.audit_events
+  where action = 'review_lecturer'
+    and target_id = '10000000-0000-4000-8000-000000000002';
+  if v_review_audit_count <> 1 then
+    raise exception 'first lecturer review should create exactly one audit event, saw %', v_review_audit_count;
+  end if;
+
+  if (
+    select summary ->> 'note'
+    from public.audit_events
+    where action = 'review_lecturer'
+      and target_id = '10000000-0000-4000-8000-000000000002'
+  ) is distinct from 'credentials verified' then
+    raise exception 'review note was not normalized before audit';
+  end if;
+
+  begin
+    perform public.review_lecturer(
+      '10000000-0000-4000-8000-000000000002',
+      false,
+      'conflicting rejection'
+    );
+    raise exception 'opposite lecturer review unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then null;
+  end;
+
+  begin
+    perform public.review_lecturer(
+      '10000000-0000-4000-8000-000000000002',
+      true,
+      'replayed approval'
+    );
+    raise exception 'replayed lecturer review unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then null;
+  end;
+
+  begin
+    perform public.review_lecturer(
+      '10000000-0000-4000-8000-000000000003',
+      true,
+      repeat('x', 501)
+    );
+    raise exception 'oversized lecturer review note unexpectedly succeeded';
+  exception
+    when invalid_parameter_value then null;
+  end;
+
+  select count(*) into v_count
+  from public.audit_events
+  where action = 'review_lecturer';
+  if v_count <> v_review_audit_count then
+    raise exception 'failed/replayed reviews changed audit count from % to %', v_review_audit_count, v_count;
   end if;
 
   v_roster_id := public.add_student_roster_entry(

@@ -10,6 +10,14 @@ assert.ok(migrationName, "identity access migration is missing");
 
 const sql = readFileSync(`supabase/migrations/${migrationName}`, "utf8");
 
+function reviewHardeningSql() {
+  const hardeningMigration = readdirSync("supabase/migrations").find((name) =>
+    name.endsWith("_harden_lecturer_review.sql"),
+  );
+  assert.ok(hardeningMigration, "lecturer review hardening migration is missing");
+  return readFileSync(`supabase/migrations/${hardeningMigration}`, "utf8");
+}
+
 function functionBody(functionName) {
   const declarationPattern = new RegExp(
     `create(?: or replace)? function public\\.${functionName}\\s*\\(`,
@@ -111,4 +119,20 @@ test("administrator bootstrap verifies the session caller inside its definer bod
     "bootstrap_first_admin() must verify its caller before changing roles",
   );
   assert.match(body, /errcode\s*=\s*'42501'/i);
+});
+
+test("later migration makes lecturer review pending-only and replay-safe", () => {
+  const hardeningSql = reviewHardeningSql();
+  const update = /update public\.profiles[\s\S]*?where[\s\S]*?p\.status\s*=\s*'pending'::public\.account_status[\s\S]*?;/i.exec(hardeningSql);
+  const audit = /insert into public\.audit_events/i.exec(hardeningSql);
+
+  assert.match(hardeningSql, /create or replace function public\.review_lecturer\(\s*p_lecturer_id uuid,\s*p_approved boolean,\s*p_note text\s*\)/i);
+  assert.match(hardeningSql, /security definer\s+set search_path\s*=\s*''/i);
+  assert.match(hardeningSql, /private\.has_active_role\('admin'::public\.app_role\)/i);
+  assert.match(hardeningSql, /char_length\(v_note\)\s*>\s*500/i);
+  assert.match(hardeningSql, /raise exception 'lecturer review state conflict' using errcode\s*=\s*'22023'/i);
+  assert.ok(update, "review update must atomically require pending status");
+  assert.ok(audit && update.index < audit.index, "review audit must follow the successful conditional update");
+  assert.match(hardeningSql, /revoke all on function public\.review_lecturer\(uuid,\s*boolean,\s*text\) from public, anon, authenticated/i);
+  assert.match(hardeningSql, /grant execute on function public\.review_lecturer\(uuid,\s*boolean,\s*text\) to authenticated/i);
 });

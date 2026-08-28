@@ -24,3 +24,19 @@ The People view fetches only RLS-protected lecturer profile fields required to r
 ## Concerns
 
 The browser work does not replace database authorization. A disposable Supabase/PostgreSQL execution of Task 1's migration and live RLS/RPC verification is still the mandatory pre-deploy gate. No deployment or push was performed.
+
+## Security-review follow-up
+
+The validated review findings were reproduced before implementation. The migration contract failed 1/6 because a later hardening migration did not exist. The focused administrator suite failed 2/10 because Tab escaped the intended focus order and Escape did not close an idle dialog.
+
+Added `20260828075322_harden_lecturer_review.sql` as a new migration; the previously applied identity migration was not edited. The replacement function retains its exact signature, active-administrator body guard, `SECURITY DEFINER`, empty search path, and explicit authenticated-only execution grant. It trims the optional note, rejects a normalized note longer than 500 characters with SQLSTATE `22023` without truncation, and atomically updates only a lecturer whose current status is `pending`. PostgreSQL rechecks that predicate for a concurrent waiter after the row lock is released, so replayed, opposite, and racing decisions receive the same generic `22023` state conflict and cannot create another audit row. Audit insertion occurs only after the conditional update succeeds.
+
+The executable SQL verification now proves first approval, normalized audit storage, opposite/replay/oversized-input failure, and unchanged review audit count. The infrastructure-free Node contract independently inspects the later migration's function, guard, note bound, conditional update, mutation ordering, and grants.
+
+`DecisionDialog` now traps Tab and Shift+Tab among enabled controls, retains initial confirmation focus, disables note editing alongside action controls during submission, and permits Escape dismissal only while idle. Component coverage verifies focus cycling, Escape lockout during submission, and focus restoration after idle close.
+
+Supabase CLI generation was attempted twice with the bundled Node runtime. Both `pnpm dlx supabase@latest migration --help` and `pnpm dlx supabase@latest migration new harden_lecturer_review` stopped after package resolution without launching the CLI; no file was generated. The fallback migration uses the captured UTC CLI-compatible timestamp `20260828075322`.
+
+Live database verification remains blocked: `psql`, Docker, Podman, a disposable Supabase runtime, and database credentials are unavailable. The updated transactional SQL gate must pass before deployment. No deploy or push was performed.
+
+Follow-up verification: migration contract 6/6, focused administrator Vitest 10/10, full Node 29/29, full Vitest 94/94, ESLint exit 0, Vite production build exit 0 with the existing chunk-size warning/output behavior, and `git diff --check` exit 0.
