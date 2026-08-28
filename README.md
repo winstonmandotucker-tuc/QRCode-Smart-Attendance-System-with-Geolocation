@@ -94,3 +94,19 @@ pnpm test:identity-db
 ```
 
 Production requires HTTPS for browser geolocation. Configure Supabase Auth Site URL/redirect allow-list and SMTP, retain RLS, and reproduce the security headers from `vercel.json` if not deploying on Vercel.
+
+## Identity/access release gate
+
+The identity and access foundation was locally verified on 2026-08-28 with the bundled Node.js 24.19.0 and pnpm 11.19.0 runtime: 35 Node contract tests and 103 Vitest tests passed; ESLint and the production build exited successfully; `pnpm audit --audit-level=high` found no known vulnerabilities; and both working-tree and branch whitespace checks were clean. The production build emits one non-blocking Vite chunk-size warning (the initial JavaScript chunk is 707.54 kB minified / 210.51 kB gzip); code-splitting is a follow-up performance improvement.
+
+Before deploying, use a disposable Supabase project—not production—for the live authorization gate:
+
+```bash
+supabase link --project-ref YOUR_DISPOSABLE_PROJECT_REF
+supabase db push
+IDENTITY_TEST_DATABASE_URL='postgresql://USER:PASSWORD@HOST:PORT/DATABASE' \
+IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database \
+pnpm test:identity-db
+```
+
+Then, in clean browser sessions, verify anonymous and wrong-role route denial, pending-lecturer confinement, active lecturer/student/admin role boundaries, immediate suspended-user denial after refresh/session update, administrator lecturer approval and roster addition, and unmatched/matched/replayed student activation. Remove only the specifically created disposable test users and roster rows afterwards. Run `supabase db advisors` in that linked project and resolve advisor errors before release. No test credentials belong in this repository.

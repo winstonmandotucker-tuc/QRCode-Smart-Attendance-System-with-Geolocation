@@ -77,6 +77,30 @@ The Task 7 security follow-up identified a contact-takeover path when multiple e
 
 Offline contracts cover normalized email collisions, punctuated-phone collisions, ambiguity denial without profile/roster/audit mutation, and the legitimate control where a duplicated email is paired with a unique verified phone. The transactional SQL verifier deliberately drops the candidate indexes inside its rollback-only transaction to prove the RPC still rejects legacy ambiguity. This SQL remains a mandatory live gate: apply all migrations to a disposable database, confirm the preflight either reports zero groups or aborts before mutation with accurate counts, and run `pnpm test:identity-db` before production deployment.
 
+## Task 8 final release-readiness record (2026-08-28)
+
+Local verification used the Codex bundled Node.js 24.19.0 and pnpm 11.19.0 runtime because the separately signed ChatGPT Node executable cannot load the ad-hoc-signed Rollup native module under macOS hardened-runtime library validation. This was an environment-selection issue, not an application or lockfile defect; no dependency files were changed.
+
+| Check | Exact command and outcome |
+| --- | --- |
+| Focused migration contract | `node --test test/migration-identity-access.test.js` — 12/12 passed. |
+| Focused role contract | `node --test test/access.test.js` — 7/7 passed. |
+| Focused component checks | `pnpm vitest run test/access-provider.test.jsx` (23/23), `test/access-components.test.jsx` (21/21), `test/app-shell.test.jsx` (8/8), `test/auth-pages.test.jsx` (12/12), `test/admin-people.test.jsx` (10/10), and `test/student-activation.test.jsx test/admin-roster.test.jsx` (9/9) all passed. |
+| Complete test gate | `pnpm test` — 35/35 Node tests and 103/103 Vitest tests passed. The route, shell, authentication, administrator-roster, and student-activation component contracts cover loading states, redirects without protected content, keyboard/focus behavior, semantic landmarks, status/error messaging, and narrow-layout behavior. |
+| Static quality/build | `pnpm lint` exited 0. `pnpm build` exited 0 after transforming 1,170 modules. Vite retained one non-blocking chunk-size warning: `dist/assets/index-C9ndROMi.js` is 707.54 kB minified / 210.51 kB gzip, above its 500 kB advisory threshold. |
+| Dependency/integrity | `pnpm audit --audit-level=high` exited 0 with `No known vulnerabilities found`; `git diff --check`, `git diff --check main...HEAD`, and `git fsck --no-dangling` exited 0. |
+| Source/secret checks | Searches found no `dangerouslySetInnerHTML`, browser `innerHTML` assignments, `eval`, `new Function`, tracked `.env` files other than `.env.example`, or credential-like key material. References to service-role keys are warnings not to expose them. |
+| Migration review | All five immutable migrations are covered by the migration contract. Static review confirmed explicit function grants, `search_path = ''` on security-definer functions, and expected public/authenticated execution only for caller-authorized RPCs. The static inventory does not replace a live advisor or transactional database run. |
+
+`pnpm test:identity-db` was intentionally invoked without a URL or confirmation and refused before invoking `psql` with: `set IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database to confirm this is a disposable test database`. This confirms its fail-closed guard but is not the live authorization result.
+
+### Remaining external gates
+
+- `supabase` is not installed in this workspace, and Docker, `psql`, a local Supabase runtime, a linked disposable project, and dedicated database credentials are unavailable. Consequently `supabase db advisors`, the Supabase security/performance advisors, migration application, and `pnpm test:identity-db` against PostgreSQL were not run. Do not apply migrations to production as a substitute. In a disposable linked project, run `supabase db push`, `supabase db advisors`, then `IDENTITY_TEST_DATABASE_URL='postgresql://USER:PASSWORD@HOST:PORT/DATABASE' IDENTITY_DB_VERIFY_CONFIRM=identity-access-test-database pnpm test:identity-db`.
+- The exact live browser matrix remains required: anonymous denial; pending-lecturer confinement; active lecturer, student, and administrator role boundaries; suspension denial after refresh/session update; wrong-role direct URL denial without protected-page flash; administrator approval/roster success; and unmatched, matched, and replayed student activation. Use clean sessions and explicitly delete only test users/roster entries created in the disposable project.
+- A local production preview returned HTTP 200 to the shell. The in-app browser could not navigate to localhost because Browser Use URL policy blocked the local URL, so it produced no browser-side validation and submitted no data. The automated accessibility/responsive contracts passed, but keyboard-only visual checks at 320 px, 375 px, 768 px, and desktop, reduced-motion inspection, and real iPhone Safari/Android Chrome testing remain environment-owner checks.
+- Require administrator MFA, Supabase Auth email/phone verification, production Site URL and redirect allow-list, SMTP, HTTPS, and a reviewed data-retention policy before release. Device/credential sharing, location spoofing, static-QR replay, rate limiting, and the above Vite bundle-size advisory remain follow-up risks.
+
 ## Remaining risks and next steps
 
 - Browser geolocation is evidence, not proof. Users can share QR URLs, use mock-location/devtools/rooted devices, relay tokens, or lend devices. Code cannot reliably detect all spoofing.
