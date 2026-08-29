@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import logo from "../../public/trackAS.png";
 
 const LandingPage = () => {
   return (
@@ -7,7 +6,7 @@ const LandingPage = () => {
       <section className="h-[100vh] w-full grid place-items-center px-6 ">
         <div>
           <div className="items-center flex self-center justify-center">
-            <img src={logo} alt="logo" />
+            <img src="/trackAS.png" alt="TrackAS" />
           </div>
           <h1 className="text-center text-2xl font-bold text-black">
             Welcome to TrackAS{" "}

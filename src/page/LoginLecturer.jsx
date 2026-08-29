@@ -1,112 +1,72 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "../utils/supabaseClient";
-import Logo from "/trackAS.png";
-import loginImg from "/LoginLecturer.jpg";
-import Input from "../component/Input";
-import { Link } from "react-router-dom";
-import Spinner from "../component/Spinner";
+import { useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { friendlyError } from "../utils/validation";
+import { resolvePostLoginDestination } from "../auth/access";
+import { useAccess } from "../auth/useAccess";
+import AuthLayout from "../component/AuthLayout";
+import Input from "../component/Input";
+import { supabase } from "../utils/supabaseClient";
+import { normalizeEmail } from "../utils/validation";
 
-const LoginLecturer = () => {
+const loginFailure = "We could not sign you in. Check your details and try again.";
+
+export default function LoginLecturer() {
   const navigate = useNavigate();
-
+  const location = useLocation();
+  const { refresh } = useAccess();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const submitLock = useRef(false);
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    if (submitLock.current) return;
+
+    submitLock.current = true;
     setIsLoading(true);
+    setError("");
 
     try {
-      // Sign in the lecturer with email and password
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: normalizeEmail(email),
         password,
       });
+      if (signInError) throw signInError;
 
-      if (error) throw error;
-
-      // Redirect to the class schedule
-      toast.success("Login successful");
-      navigate("/classDetails");
-    } catch (error) {
-      const message = friendlyError(error, "Unable to sign in. Check your credentials and try again.");
-      setError(message);
-      toast.error(message);
+      const access = await refresh();
+      const destination = resolvePostLoginDestination(
+        access,
+        location.state?.from,
+      );
+      toast.success("Signed in.");
+      navigate(destination, { replace: true });
+    } catch {
+      setError(loginFailure);
     } finally {
+      submitLock.current = false;
       setIsLoading(false);
     }
   };
 
   return (
-    <section>
-      <div className="grid md:grid-cols-2">
-        <div className="px-6 lg:px-[133px] overflow-scroll h-[100vh] pb-8">
-          <div className="flex flex-col mt-5 items-center">
-            <img src={Logo} alt="login logo" className="w-32" />
-            <h2 className="text-[#000D46] font-bold text-2xl mt-2 mb-6">
-              Welcome Back!
-            </h2>
-          </div>
-          <form onSubmit={handleLogin}>
-            <div className="grid gap-y-4">
-              <Input
-                type="email"
-                label="Email"
-                placeholder="Enter your email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <Input
-                type="password"
-                label="Password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            {error && <p className="text-red-500">{error}</p>}
-
-            <button
-              className="btn bg-[#000D46] disabled:bg-[#000D46] disabled:cursor-not-allowed text-white btn-block mt-6 text-base font-bold"
-              type="submit"
-              disabled={isLoading}
-            >
-              {isLoading ? <Spinner /> : "Login"}
-            </button>
-          </form>
-
-          <p className="mt-3 text-[#1E1E1E] text-center">
-            Don&apos;t have an account?{" "}
-            <Link
-              className="text-[#000D46] font-semibold"
-              to={"/registerLecturer"}
-            >
-              Register Now
-            </Link>
-          </p>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in with your lecturer account to continue."
+      artwork="/LoginLecturer.jpg"
+      footer={<p>New to EduTrack? <Link to="/registerLecturer">Create a lecturer account</Link></p>}
+    >
+      <form className="edu-auth-form" noValidate onSubmit={handleLogin}>
+        {error && <div className="edu-auth-error" role="alert" tabIndex="-1">{error}</div>}
+        <div className="edu-auth-fields">
+          <Input name="email" type="email" label="Email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
+          <Input name="password" type="password" label="Password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
         </div>
-
-        {/* Start of  Side Image (only shown on Large screen) */}
-        <div>
-          <img
-            src={loginImg}
-            alt="login screen image"
-            className="h-[100vh] hidden md:block w-full object-cover"
-          />
-        </div>
-      </div>
-
-      {/* End of  Side Image (only shown on Large screen) */}
-    </section>
+        <button className="edu-primary-action edu-auth-submit" type="submit" disabled={isLoading}>
+          {isLoading ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+    </AuthLayout>
   );
-};
-
-export default LoginLecturer;
+}

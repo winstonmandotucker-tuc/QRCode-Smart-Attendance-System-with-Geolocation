@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "test": "node --test test/*.test.js && vitest run",
+    "test:identity-db": "node scripts/verify-identity-access-db.js",
     "preview": "vite preview"
   },
   "dependencies": {

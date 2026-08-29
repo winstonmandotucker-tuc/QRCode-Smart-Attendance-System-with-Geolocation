@@ -7,7 +7,6 @@ import LocationVerification from "../component/LocationVerification";
 import Spinner from "../component/Spinner";
 import { getFreshPosition, mapAttendanceError, validateAttendanceIdentity } from "../utils/attendance";
 import { supabase } from "../utils/supabaseClient";
-import logo from "/trackAS.png";
 
 const Attendance = () => {
   const { search } = useLocation();
@@ -95,7 +94,7 @@ const Attendance = () => {
     <main className="attendance-page">
       <section className="attendance-shell" aria-labelledby="attendance-title">
         <header className="attendance-brand">
-          <img src={logo} alt="" />
+          <img src="/trackAS.png" alt="" />
           <span>TrackAS</span>
           <small>Secure session</small>
         </header>

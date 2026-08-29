@@ -1,156 +1,136 @@
-import { useState } from "react";
-import { supabase } from "../utils/supabaseClient";
-import Input from "../component/Input";
-import Logo from "/trackAS.png";
-import registerImg from "/registerImg.jpg";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import Footer from "../component/Footer";
-import { friendlyError, normalizeText } from "../utils/validation";
+import AuthLayout from "../component/AuthLayout";
+import Input from "../component/Input";
+import { supabase } from "../utils/supabaseClient";
+import {
+  friendlyError,
+  normalizeEmail,
+  normalizePhone,
+  normalizeText,
+  validateLecturerRegistration,
+} from "../utils/validation";
 
-const RegisterLecturer = () => {
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+/* eslint-disable react/prop-types */
 
+const emptyRegistration = {
+  fullName: "",
+  email: "",
+  phoneNumber: "",
+  password: "",
+  confirmPassword: "",
+};
+
+function ErrorSummary({ errors }) {
+  const messages = Object.values(errors).filter(Boolean);
+  if (!messages.length) return null;
+
+  return (
+    <div className="edu-auth-error" role="alert" tabIndex="-1">
+      <p>Please correct the following:</p>
+      <ul>{messages.map((message) => <li key={message}>{message}</li>)}</ul>
+    </div>
+  );
+}
+
+export default function RegisterLecturer() {
   const navigate = useNavigate();
+  const [form, setForm] = useState(emptyRegistration);
+  const [errors, setErrors] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
+  const submitLock = useRef(false);
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
+  const updateField = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const handleRegister = async (event) => {
+    event.preventDefault();
+    if (submitLock.current) return;
+
+    const nextErrors = validateLecturerRegistration(form);
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    submitLock.current = true;
     setIsLoading(true);
-
-    if (password !== confirmPassword) {
-      toast.error("Passwords do not match.");
-      setIsLoading(false);
-      return;
-    }
-
-    if (!fullName || !email || !phoneNumber) {
-      toast.error("Please fill in all fields.");
-      setIsLoading(false);
-      return;
-    }
-
-    if (password.length < 12) {
-      toast.error("Use a password with at least 12 characters.");
-      setIsLoading(false);
-      return;
-    }
+    setErrors({});
 
     try {
-      // Sign up lecturer without email verification
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: email.trim().toLowerCase(),
-        password,
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizeEmail(form.email),
+        password: form.password,
         options: {
           data: {
-            full_name: normalizeText(fullName),
-            phone_number: phoneNumber.trim(),
+            account_intent: "lecturer",
+            full_name: normalizeText(form.fullName),
+            phone_number: normalizePhone(form.phoneNumber),
           },
         },
       });
 
-      if (authError) throw authError;
+      if (error || !data?.user) {
+        throw error ?? new Error("Registration did not complete.");
+      }
 
-      if (!authData.user) throw new Error("Registration did not complete.");
-      toast.success("Registration successful. Check your email to confirm your account.");
-      navigate("/loginLecturer");
+      toast.success("Registration submitted for review.");
+      navigate("/account/pending", {
+        replace: true,
+        state: { registrationSubmitted: true },
+      });
     } catch (error) {
-      toast.error(friendlyError(error, "Unable to create the account. Check the details and try again."));
+      setErrors({
+        form: friendlyError(
+          error,
+          "Unable to create your account. Check the details and try again.",
+        ),
+      });
     } finally {
+      submitLock.current = false;
       setIsLoading(false);
     }
   };
 
   return (
-    <section className="min-h-[100vh]">
-      <div className="grid md:grid-cols-2">
-        <form
-          onSubmit={handleRegister}
-          className="px-6 lg:px-[133px] overflow-scroll  h-[100vh]"
-        >
-          <div className="flex flex-col items-center">
-            <img src={Logo} alt="logo" className="w-32 mt-8" />
-            <h2 className="text-[#000D46] font-bold text-2xl mt-1 mb-2">
-              Create Account
-            </h2>
+    <AuthLayout
+      title="Create lecturer account"
+      subtitle="Register your school details for administrator review."
+      artwork="/registerImg.jpg"
+      footer={<p>Already registered? <Link to="/loginLecturer">Sign in</Link></p>}
+    >
+      <form className="edu-auth-form" noValidate onSubmit={handleRegister}>
+        <ErrorSummary errors={errors} />
+        <div className="edu-auth-fields">
+          <div>
+            <Input name="fullName" type="text" label="Full name" value={form.fullName} onChange={updateField("fullName")} autoComplete="name" maxLength={120} ariaInvalid={Boolean(errors.fullName)} ariaDescribedBy={errors.fullName ? "fullName-error" : undefined} />
+            {errors.fullName && <p id="fullName-error" className="edu-field-error">{errors.fullName}</p>}
           </div>
-          <div className="grid gap-y-4">
-            <Input
-              type="text"
-              label="Full Name"
-              placeholder="Enter your name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
-
-            <Input
-              type="email"
-              label="Email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <Input
-              type="password"
-              label="Password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <Input
-              type="password"
-              label="Confirm Password"
-              placeholder="Confirm your password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-            />
-            <Input
-              type="tel"
-              label="Phone Number"
-              placeholder="Enter your phone number"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              required
-            />
+          <div>
+            <Input name="email" type="email" label="School email" value={form.email} onChange={updateField("email")} autoComplete="email" ariaInvalid={Boolean(errors.email)} ariaDescribedBy={errors.email ? "email-error" : undefined} />
+            {errors.email && <p id="email-error" className="edu-field-error">{errors.email}</p>}
           </div>
-          <button
-            type="submit"
-            className="btn bg-[#000D46] font-bold text-base text-white btn-block mt-4"
-            disabled={isLoading}
-          >
-            {isLoading ? "Creating Account..." : "Create Account"}
-          </button>
-
-          <p className="my-4 text-[#1E1E1E] text-center">
-            Already have an account?{" "}
-            <Link
-              className="text-[#000D46] font-semibold"
-              to={"/loginLecturer"}
-            >
-              Login
-            </Link>
-          </p>
-        </form>
-
-        <div className="max-[100%] hidden md:block">
-          <img
-            src={registerImg}
-            alt="register hero image"
-            className="h-[100vh] w-full object-cover"
-          />
+          <div>
+            <Input name="phoneNumber" type="tel" label="Phone number" value={form.phoneNumber} onChange={updateField("phoneNumber")} autoComplete="tel" maxLength={32} ariaInvalid={Boolean(errors.phoneNumber)} ariaDescribedBy={errors.phoneNumber ? "phoneNumber-error" : undefined} />
+            {errors.phoneNumber && <p id="phoneNumber-error" className="edu-field-error">{errors.phoneNumber}</p>}
+          </div>
+          <div>
+            <Input name="password" type="password" label="Password" value={form.password} onChange={updateField("password")} autoComplete="new-password" minLength={12} ariaInvalid={Boolean(errors.password)} ariaDescribedBy={errors.password ? "password-error" : undefined} />
+            {errors.password && <p id="password-error" className="edu-field-error">{errors.password}</p>}
+          </div>
+          <div>
+            <Input name="confirmPassword" type="password" label="Confirm password" value={form.confirmPassword} onChange={updateField("confirmPassword")} autoComplete="new-password" minLength={12} ariaInvalid={Boolean(errors.confirmPassword)} ariaDescribedBy={errors.confirmPassword ? "confirmPassword-error" : undefined} />
+            {errors.confirmPassword && <p id="confirmPassword-error" className="edu-field-error">{errors.confirmPassword}</p>}
+          </div>
         </div>
-      </div>
-      <Footer/>
-    </section>
+        <button className="edu-primary-action edu-auth-submit" type="submit" disabled={isLoading}>
+          {isLoading ? "Creating account…" : "Create account"}
+        </button>
+        <p className="edu-auth-note">After you register, confirm your email if your school requires it. An administrator must also approve your lecturer account before you can use teaching tools.</p>
+      </form>
+    </AuthLayout>
   );
-};
-
-export default RegisterLecturer;
+}

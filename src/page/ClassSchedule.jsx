@@ -2,8 +2,6 @@ import { useState } from "react";
 import Input from "../component/Input";
 import MapModal from "../component/MapModal";
 import QRCodeModal from "../component/QRCodeModal";
-import scheduleImg from "../../public/scheduleImg.jpg";
-import logo from "../../public/trackAS.png";
 import { supabase } from "../utils/supabaseClient";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
@@ -80,16 +78,17 @@ const ClassSchedule = () => {
       <div className="flex flex-col  md:flex-row max-h-[100vh]  bg-gray-100 ">
         <div className="w-full md:w-1/2 p-4 md:p-4 flex flex-col justify-center relative">
           <div>
-            <Link to="/classDetails">
-              <button className="btn btn-sm rounded-full bg-blue-500 border-none text-white">
-                Back
-              </button>
+            <Link
+              className="btn btn-sm rounded-full bg-blue-500 border-none text-white"
+              to="/lecturer"
+            >
+              Back
             </Link>
           </div>
 
           <div className="w-full max-w-2xl h-[90vh] overflow-y-auto">
             <div className="items-center flex self-center justify-center">
-              <img src={logo} alt="logo" />
+              <img src="/trackAS.png" alt="" />
             </div>
 
             <p className="text-sm text-neutral-600 text-center mb-1">
@@ -167,7 +166,7 @@ const ClassSchedule = () => {
 
         <div className="hidden md:flex w-1/2 h-screen items-center justify-center overflow-hidden">
           <img
-            src={scheduleImg}
+            src="/scheduleImg.jpg"
             alt="Student"
             className="object-cover w-full h-full max-w-none"
           />

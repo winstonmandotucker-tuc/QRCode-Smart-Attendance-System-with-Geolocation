@@ -7,5 +7,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     include: ["test/**/*.test.jsx"],
+    // Full parallel runs can exceed Vitest's 5 s default on constrained CI
+    // hosts even though the same interaction tests pass in isolation.
+    testTimeout: 15_000,
   },
 });

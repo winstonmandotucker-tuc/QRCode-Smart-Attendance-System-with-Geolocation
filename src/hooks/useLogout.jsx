@@ -1,22 +1,18 @@
-// useLogout.js
-import { useNavigate } from "react-router-dom";
-import { supabase } from "../utils/supabaseClient"; // Adjust the path as needed
 import toast from "react-hot-toast";
+import { useAccess } from "../auth/useAccess";
 
 const useLogout = () => {
-  const navigate = useNavigate();
+  const { signOut } = useAccess();
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await signOut();
 
     if (error) {
-      console.error("Error logging out:", error.message);
-      toast.error(`Error logging out: ${error.message}`);
+      toast.error("Signed out on this device. Network confirmation is unavailable.");
       return;
     }
 
     toast.success("Logged out successfully");
-    navigate("/");
   };
 
   return logout;

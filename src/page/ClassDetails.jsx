@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import LogoutButton from "../component/LogoutButton";
 import useUserDetails from "../hooks/useUserDetails";
-import logo from "../../public/trackAS.png";
 
 const ClassDetails = () => {
   const { userDetails } = useUserDetails();
@@ -13,7 +12,7 @@ const ClassDetails = () => {
       <div className="flex flex-col gap-y-10 justify-center h-[80vh] items-center ">
         <div>
           <div className="items-center flex self-center justify-center">
-            <img src={logo} alt="logo" />
+            <img src="/trackAS.png" alt="TrackAS" />
           </div>
           <h2 className="lg:text-4xl text-neutral-800 md:text-2xl text-xl font-bold mt-2 text-center">
             Welcome, {userDetails?.full_name}
